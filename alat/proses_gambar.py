@@ -1,4 +1,4 @@
-"""Tukar 12 gambar skrin hijau kepada sprite lutsinar + titik sauh (js/sprite-data.js)."""
+"""Tukar 12 gambar skrin hijau (selepas tajamkan.py, 2x) kepada sprite lutsinar + titik sauh (js/sprite-data.js)."""
 import sys, glob, json, os
 import numpy as np
 from PIL import Image
@@ -8,12 +8,12 @@ HEAD = {'cap':3,'songkok':4,'kopiah':5,'khimar':6,'sarung':7,'bawal':8}
 BODY = {'g_sukan':9,'g_jubah':10,'g_kurung':11,'b_sukan':12,'b_kurta':13,'b_melayu':14}
 
 # skala, paksi x, dagu y, panjang tudung bawah dagu, pengecilan lebar
-UKUR = {'cap':(.42,115,289,0,1),'songkok':(.40,123,309,0,1),'kopiah':(.365,134,327,0,1),
-        'khimar':(.46,166,254,112,.86),'sarung':(.45,150,264,76,.88),'bawal':(.43,164,275,88,.86)}
+UKUR = {'cap':(.365,115,289,0,1),'songkok':(.35,123,309,0,1),'kopiah':(.32,134,327,0,1),
+        'khimar':(.385,166,254,102,1.03),'sarung':(.38,150,264,72,1.02),'bawal':(.36,164,275,84,1)}
 
 def key(i):
-    a = np.asarray(Image.open(f'{SRC}/{i}.jpg').convert('RGB')).astype(float)
-    bg = np.median(a[:15].reshape(-1,3),0)
+    a = np.asarray(Image.open(f'{SRC}/{i}.png').convert('RGB')).astype(float)
+    bg = np.median(a[:30].reshape(-1,3),0)
     d = a[...,1]-np.maximum(a[...,0],a[...,2])
     full = bg[1]-max(bg[0],bg[2])
     al = 1-np.clip((d-12)/(full*0.82-12),0,1)
@@ -27,10 +27,10 @@ def parts(im):
     o = N.find_objects(l); z = N.sum(im[...,3]>90,l,range(1,n+1))
     r=[]
     for k,(b,s) in enumerate(zip(o,z)):
-        if s<1500: continue
-        y0,y1,x0,x1=b[0].start-3,b[0].stop+3,b[1].start-3,b[1].stop+3
+        if s<6000: continue
+        y0,y1,x0,x1=b[0].start-6,b[0].stop+6,b[1].start-6,b[1].stop+6
         y0=max(0,y0);x0=max(0,x0)
-        m=N.binary_dilation(l[y0:y1,x0:x1]==k+1,iterations=3)
+        m=N.binary_dilation(l[y0:y1,x0:x1]==k+1,iterations=6)
         c=im[y0:y1,x0:x1].copy(); c[...,3]*=m
         r.append((x0,y0,c))
     return r
@@ -38,9 +38,9 @@ def save(c,p): Image.fromarray(c.round().clip(0,255).astype('uint8'),'RGBA').sav
 
 meta={'body':{},'head':{}}
 for name,i in BODY.items():
-    ps=sorted(parts(key(i)),key=lambda p:(p[1]>400,p[0]))      # susun ikut baris, lajur
+    ps=sorted(parts(key(i)),key=lambda p:(p[1]>800,p[0]))      # susun ikut baris, lajur
     row1,row2=ps[:3],sorted(ps[3:],key=lambda p:p[0])
-    fr=[]; sheetw=320; H=380
+    fr=[]; sheetw=640; H=760
     sheet=np.zeros((H*2,sheetw*3,4))
     for k,(x0,y0,c) in enumerate(row1+row2):
         h,w=c.shape[:2]; lum=c[...,:3].mean(2); solid=c[...,3]>128
@@ -49,19 +49,19 @@ for name,i in BODY.items():
         if k==4: # menang: buku lima lebih tinggi daripada kepala; cari puncak di tengah
             cx=w//2; ty=np.argmax(solid[:,cx])
         lab,_=N.label((lum>120)&solid); 
-        q=lab[ty+25,cx]; ov=N.binary_fill_holes(lab==q)
+        q=lab[ty+50,cx]; ov=N.binary_fill_holes(lab==q)
         ys,xs=np.where(ov); ox0,ox1,oy0,oy1=xs.min(),xs.max(),ys.min(),ys.max()
         had=np.zeros_like(ov); had[:int(oy0+1.15*(ox1-ox0))+2]=True
         cloth=(c[...,2]>c[...,0]+18)&(c[...,2]>c[...,1]+18)      # jangan padam kain baju
-        er=N.binary_dilation(ov&had,iterations=5)&~cloth
-        er=N.gaussian_filter(N.median_filter(er.astype(np.uint8),size=9).astype(float),.8)
+        er=N.binary_dilation(ov&had,iterations=9)&~cloth
+        er=N.gaussian_filter(N.median_filter(er.astype(np.uint8),size=17).astype(float),1.2)
         c[...,3]*=1-er
         # buang serpihan garis luar kepala
         l2,n2=N.label(c[...,3]>60); z=N.sum(c[...,3]>60,l2,range(1,n2+1)); big=np.argmax(z)+1
-        keep=N.binary_dilation(l2==big,iterations=2); c[...,3]*=keep
+        keep=N.binary_dilation(l2==big,iterations=3); c[...,3]*=keep
         X,Y=(k%3)*sheetw+(sheetw-w)//2,(k//3)*H+(H-h)
         sheet[Y:Y+h,X:X+w]=c
-        fr.append({'head':[float(X-(k%3)*sheetw+(ox0+ox1)/2),float(Y-(k//3)*H+oy0+1.15*(ox1-ox0))],'hw':int(ox1-ox0),'hh':int(oy1-oy0)})
+        fr.append({'head':[float(X-(k%3)*sheetw+(ox0+ox1)/2)/2,round(float(Y-(k//3)*H+oy0+1.15*(ox1-ox0))/2,1)]})
     save(sheet,f'{OUT}/{name}.webp'); meta['body'][name]=fr
 
 for name,i in HEAD.items():
@@ -75,10 +75,10 @@ for name,i in HEAD.items():
         # muka = komponen warna kulit terbesar
         r,g,b=c[...,0],c[...,1],c[...,2]
         skin=(r>200)&(g>140)&(b>95)&(r-b>45)&(r-b<125)&(g-b>12)&(c[...,3]>200)
-        l,n=N.label(N.binary_opening(skin,iterations=2)); z=N.sum(skin,l,range(1,n+1)); f=l==np.argmax(z)+1
+        l,n=N.label(N.binary_opening(skin,iterations=3)); z=N.sum(skin,l,range(1,n+1)); f=l==np.argmax(z)+1
         ys,xs=np.where(f); cells.append((c,xs.min(),xs.max(),ys.min(),ys.max()))
     sc,ax,ay,panjang,lebar=UKUR[name]; 
-    K=2*sc; out=[]                                              # simpan 2x saiz badan supaya tajam
+    K=sc; ax*=2; ay*=2; out=[]                                              # simpan 2x saiz badan supaya tajam
     for (c,*_) in cells:
         h,w=c.shape[:2]; pm=c.copy(); pm[...,:3]*=pm[...,3:]/255
         atas=ay*K; bawah=(h-ay)*K; jb=min(bawah,panjang*2) if panjang else bawah

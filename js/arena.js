@@ -18,13 +18,14 @@
   };
   const gambar = {}, tukar = {};
   const muat = Promise.all([...Object.keys(S.body), ...Object.keys(S.head)].map(async n => {
-    const i = new Image(); i.src = `assets/${n}.webp`; await i.decode(); gambar[n] = i;
+    const i = new Image(); i.src = `assets/${n}.webp?v=2`; await i.decode(); gambar[n] = i;
   }));
 
   // Tukar warna kain sahaja; kulit, kasut, seluar gelap dan garis luar tidak berubah
   function badan(nama, warna) {
     const k = nama + warna;
-    if (tukar[k]) return tukar[k];
+    if (tukar[k]) { const c = tukar[k]; delete tukar[k]; return (tukar[k] = c); }
+    const lama = Object.keys(tukar); if (lama.length > 11) delete tukar[lama[0]];   // had memori
     const im = gambar[nama], c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
     const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
     try {
@@ -48,9 +49,9 @@
   // Lukis seorang watak; (0,0) ialah titik di lantai di bawah badan, menghadap kanan
   function lukis(x, p, pose, muka, kepala = 0, geser = 0) {
     const B = badan(p.baju, p.warna), H = gambar[p.kepala], m = S.head[p.kepala], a = S.body[p.baju][pose].head;
-    const b = () => x.drawImage(B, (pose % 3) * FW, (pose / 3 | 0) * FH, FW, FH, -FW / 2, -FH, FW, FH);
+    const b = () => x.drawImage(B, (pose % 3) * FW * 2, (pose / 3 | 0) * FH * 2, FW * 2, FH * 2, -FW / 2, -FH, FW, FH);
     const k = () => {
-      x.save(); x.translate(a[0] - FW / 2 + geser, a[1] - FH); x.rotate(kepala);
+      x.save(); x.translate(a[0] - FW / 2 + geser, a[1] - FH + (p.baju[0] === 'b' ? 5 : 0)); x.rotate(kepala);   // rapatkan leher ke kolar
       x.drawImage(H, muka * m.w, 0, m.w, m.h, -m.ax / 2, -m.ay / 2, m.w / 2, m.h / 2); x.restore();
     };
     if (p.baju[0] === 'g') { b(); k(); } else { k(); b(); }
@@ -58,9 +59,9 @@
   const CONDONG = [0, .1, .24, -.1, 0, -.06];
 
   function potret(canvas, p) {
-    const w = canvas.clientWidth || 120, hh = canvas.clientHeight || 170, d = Math.min(2, devicePixelRatio || 1);
+    const w = canvas.clientWidth || 120, hh = canvas.clientHeight || 170, d = Math.min(4, Math.max(2, devicePixelRatio || 1));
     canvas.width = w * d; canvas.height = hh * d;
-    const x = canvas.getContext('2d'), s = Math.min(canvas.height / 415, canvas.width / 215);
+    const x = canvas.getContext('2d'), s = Math.min(canvas.height / 402, canvas.width / 215); x.imageSmoothingQuality = 'high';
     x.translate(canvas.width / 2, canvas.height - 5 * s); x.scale(s, s); lukis(x, p, 0, 0);
   }
 
@@ -97,7 +98,7 @@
       if (this.tarik) { this.tarik.t += dt; if (this.tarik.t > 1.15) this.tarik = null; }
       if (this.mod === 'tamat') this.akhir += dt;
 
-      x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H);
+      x.imageSmoothingQuality = 'high'; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H);
       const s = Math.min(W / LEBAR, H / TINGGI);
       x.setTransform(s, 0, 0, s, W / 2, H - TINGGI * s);
       this.garisan(x);
@@ -184,15 +185,20 @@
         } else { pose = 5; muka = 3; const v = had((u - .25) / .3, 0, 1); regang = 1 - Math.sin(v * Math.PI) * .09 + nafas * .008; kepala = tenang ? 0 : Math.sin(t * 1.3 + fasa) * .05; }
       }
       // Sambungan lembut antara pose supaya tidak "terlompat"
-      const st = p._a ||= { condong: 0, kepala: 0, lompat: 0, pose };
-      if (st.pose !== pose) { st.condong += (pose === 2 ? .09 : pose === 3 ? -.08 : 0); st.pose = pose; }
+      const st = p._a ||= { condong: 0, kepala: 0, lompat: 0, pose, muka };
+      if (st.pose !== pose) { st.dulu = st.pose; st.mukaDulu = st.muka; st.sejak = t; st.condong += (pose === 2 ? .09 : pose === 3 ? -.08 : 0); st.pose = pose; }
+      st.muka = muka;
       st.condong += (condong - st.condong) * .3; st.kepala += (kepala - CONDONG[pose] * 1 - st.kepala) * .28; st.lompat += (lompat - st.lompat) * .6;
 
       const px = this.letak(sisi, i);
       x.fillStyle = 'rgba(20,30,20,.2)'; x.beginPath(); x.ellipse(px, LANTAI + 1, 92 - st.lompat * .5, 11 - st.lompat * .06, 0, 0, 7); x.fill();
       x.save(); x.translate(px + geserX, LANTAI - st.lompat); x.scale(arah, 1);
       x.transform(1, 0, st.condong, 1, 0, 0); x.scale(1 + (1 - regang) * .6, regang);
-      lukis(x, p, pose, muka, st.kepala, 0); x.restore();
+      lukis(x, p, pose, muka, st.kepala, 0);
+      // Pose lama dipudarkan sekejap supaya pertukaran tidak menyentak
+      const pudar = tenang ? 0 : 1 - (t - (st.sejak ?? -1)) / .11;
+      if (pudar > 0) { x.globalAlpha = pudar; lukis(x, p, st.dulu, st.mukaDulu ?? muka, st.kepala, 0); }
+      x.restore();
     }
     nama(x, sisi, p, i) {
       if (!p.nama) return;
