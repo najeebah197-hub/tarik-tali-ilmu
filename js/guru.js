@@ -50,13 +50,13 @@
     const pemain = d.pemain.sort((a, b) => b.betul - a.betul || a.salah - b.salah), soal = d.soalan.sort((a, b) => b.salah / (b.betul + b.salah) - a.salah / (a.betul + a.salah) || b.salah - a.salah);
     const menang = r => r.pemenang === 'seri' ? 'Seri' : r[r.pemenang];
     const excel = h('button', { className: 'btn', textContent: 'Muat turun Excel', disabled: !d.perlawanan.length, onclick: () => buat(excel, () => Import.tulisExcel('markah-tarik-tali.xlsx', [
-      ['Perlawanan', [['Tarikh', 'Kelas', 'Set', 'Pasukan 1', 'Markah 1', 'Pasukan 2', 'Markah 2', 'Pemenang'], ...d.perlawanan.map(r => [tarikh(r.masa), r.kelas, r.set, r.kiri, r.skorKiri, r.kanan, r.skorKanan, menang(r)])]],
+      ['Perlawanan', [['Tarikh', 'Kelas', 'Topik', 'Pasukan 1', 'Markah 1', 'Pasukan 2', 'Markah 2', 'Pemenang'], ...d.perlawanan.map(r => [tarikh(r.masa), r.kelas, r.set, r.kiri, r.skorKiri, r.kanan, r.skorKanan, menang(r)])]],
       ['Pemain', [['Nama', 'Kelas', 'Betul', 'Salah', 'Peratus'], ...pemain.map(p => [p.nama, p.kelas, p.betul, p.salah, peratus(p.betul, p.salah)])]],
       ['Soalan', [['Soalan', 'Jawapan betul', 'Betul', 'Salah', 'Peratus betul'], ...soal.map(s => [s.soalan, s.jawapan, s.betul, s.salah, peratus(s.betul, s.salah)])]]]), x => m.replaceChildren(x)) });
-    isi.replaceChildren(h('div', { className: 'bar' }, pilih('Kelas', 'kelas', [['', 'Semua kelas'], ...d.kelas.map(k => [k, k])]), pilih('Set soalan', 'setId', [['', 'Semua set'], ...S.sets.map(s => [s.id, s.tajuk])]), h('div', { className: 'bar kanan-bar' }, h('button', { className: 'btn', textContent: 'Muat semula', onclick: markah }), excel)), m,
+    isi.replaceChildren(h('div', { className: 'bar' }, pilih('Kelas', 'kelas', [['', 'Semua kelas'], ...d.kelas.map(k => [k, k])]), pilih('Topik', 'setId', [['', 'Semua topik'], ...S.sets.map(s => [s.id, s.tajuk])]), h('div', { className: 'bar kanan-bar' }, h('button', { className: 'btn', textContent: 'Muat semula', onclick: markah }), excel)), m,
       ...(d.perlawanan.length ? [
         h('section', {}, h('h2', { textContent: 'Perlawanan' }), d.jumlah > d.perlawanan.length && status(`Memaparkan ${d.perlawanan.length} terkini daripada ${d.jumlah}.`),
-          jadual([['Tarikh'], ['Kelas'], ['Set'], ['Keputusan'], ['Pemenang'], ['']], d.perlawanan.map(r => [tarikh(r.masa), r.kelas || '–', r.set, `${r.kiri} ${r.skorKiri} – ${r.skorKanan} ${r.kanan}`, menang(r), h('button', { className: 'btn kecil', textContent: 'Semak jawapan', onclick: e => butiran(r, e.target) })]))),
+          jadual([['Tarikh'], ['Kelas'], ['Topik'], ['Keputusan'], ['Pemenang'], ['']], d.perlawanan.map(r => [tarikh(r.masa), r.kelas || '–', r.set, `${r.kiri} ${r.skorKiri} – ${r.skorKanan} ${r.kanan}`, menang(r), h('button', { className: 'btn kecil', textContent: 'Semak jawapan', onclick: e => butiran(r, e.target) })]))),
         h('section', {}, h('h2', { textContent: 'Markah pemain' }), pemain.length ? jadual([['Nama'], ['Kelas'], ['Betul', 1], ['Salah', 1], ['Peratus', 1]], pemain.map(p => [p.nama, p.kelas || '–', p.betul, p.salah, peratus(p.betul, p.salah)])) : h('p', { className: 'kosong', textContent: 'Isi nama pemain sebelum bermain untuk melihat markah setiap murid.' })),
         h('section', {}, h('h2', { textContent: 'Soalan paling sukar' }), jadual([['Soalan'], ['Jawapan betul'], ['Betul', 1], ['Salah', 1], ['Peratus betul', 1]], soal.map(s => [s.soalan, s.jawapan, s.betul, s.salah, peratus(s.betul, s.salah)])))
       ] : [h('p', { className: 'kosong', textContent: 'Belum ada markah. Markah muncul di sini selepas satu perlawanan tamat.' })]));
@@ -65,15 +65,27 @@
     const ralat = x => btn.closest('section').append(x), d = await buat(btn, () => api('match.get', { id: r.id }), ralat); if (!d) return;
     const m = h('div'), isi = badan, padam = h('button', { className: 'btn bahaya', textContent: 'Padam rekod', onclick: () => { if (confirm('Padam rekod perlawanan ini? Ia tidak boleh dikembalikan.')) buat(padam, async () => { await api('match.delete', { id: r.id }); markah(); }, x => m.replaceChildren(x)); } });
     isi.replaceChildren(h('div', { className: 'bar' }, h('button', { className: 'btn', textContent: '‹ Kembali', onclick: markah }), h('div', { className: 'kanan-bar' }, padam)), m,
-      h('section', {}, h('h2', { textContent: `${r.kiri} ${r.skorKiri} – ${r.skorKanan} ${r.kanan}` }), status(`${tarikh(r.masa)}${r.kelas ? ', ' + r.kelas : ''}. Set: ${r.set}`),
+      h('section', {}, h('h2', { textContent: `${r.kiri} ${r.skorKiri} – ${r.skorKanan} ${r.kanan}` }), status(`${tarikh(r.masa)}${r.kelas ? ', ' + r.kelas : ''}. Topik: ${r.set}`),
         jadual([['Pasukan'], ['Pemain'], ['Soalan'], ['Dijawab'], ['Jawapan betul']], d.jawapan.map(j => [r[j.pasukan], j.pemain || '–', j.soalan, h('span', { className: Number(j.betul) ? 'tanda-betul' : 'tanda-salah', dir: arah(j.pilihan), textContent: (Number(j.betul) ? '✓ ' : '✗ ') + j.pilihan }), j.jawapanBetul]))));
     scrollTo(0, 0);
   }
 
   // ---------- Soalan ----------
   const lengkap = s => s.q.trim() && s.a.filter(x => x.trim()).length >= 2 && s.a[s.betul]?.trim();
+  const topikKosong = () => ({ id: '', tajuk: '', masa: 60, tarikan: 4, soalan: [] });
+  const salinSoalan = L => klon(L).map(s => ({ ...s, id: uid() }));       // id baharu supaya markah setiap topik dikira berasingan
+  function buka(draf, ubah = false) { S.draf = draf; S.ubah = ubah; soalan(); scrollTo(0, 0); }
+  function senaraiTopik() {
+    badan.replaceChildren(
+      h('div', { className: 'bar' }, h('h2', { textContent: `${S.sets.length} topik` }), h('div', { className: 'kanan-bar' }, h('button', { className: 'btn utama', textContent: '+ Tambah topik', onclick: () => buka(topikKosong()) }))),
+      status('Semua topik kekal tersimpan. Untuk bermain semula topik lama, pilih topik itu di skrin permainan.'),
+      h('div', { className: 'topik' }, S.sets.map(t => h('div', { className: 'kad-topik' },
+        h('div', {}, teks('h3', t.tajuk), h('p', { className: 'nota', textContent: `${t.soalan.length} soalan, ${t.masa} saat` })),
+        h('div', { className: 'bar' }, h('button', { className: 'btn', textContent: 'Buka', 'aria-label': `Buka topik ${t.tajuk}`, onclick: () => buka(klon(t)) }),
+          h('button', { className: 'btn', textContent: 'Buat salinan', 'aria-label': `Buat salinan topik ${t.tajuk}`, onclick: () => buka({ ...klon(t), id: '', tajuk: `${t.tajuk} (salinan)`.slice(0, 90), soalan: salinSoalan(t.soalan) }, true) }))))));
+  }
   function soalan() {
-    S.draf ||= klon(S.sets[0] || { id: '', tajuk: '', masa: 60, tarikan: 4, soalan: [] });
+    if (!S.draf) return senaraiTopik();
     const D = S.draf, m = h('div', { role: 'status' }), senarai = h('div', { className: 'bahagian' }), kira = h('h2'), isi = badan;
     const ubah = () => { S.ubah = true; };
     const lukis = () => { kira.textContent = `${D.soalan.length} soalan`; senarai.replaceChildren(...(D.soalan.length ? D.soalan.map(kad) : [h('p', { className: 'kosong', textContent: 'Belum ada soalan. Tambah satu atau muat naik fail.' })])); };
@@ -85,8 +97,22 @@
           h('input', { className: 'kotak', value: t, dir: 'auto', maxLength: 300, placeholder: i < 2 ? `Jawapan ${i + 1}` : `Jawapan ${i + 1} (pilihan)`, 'aria-label': `Teks jawapan ${i + 1}`, oninput: e => { s.a[i] = e.target.value; ubah(); semak(); } })))));
       semak(); return el;
     }
-    const pilih = h('select', { onchange: e => { const id = e.target.value; if (!bolehTinggal()) { e.target.value = D.id; return; } S.ubah = false; S.draf = id === '+' ? { id: '', tajuk: '', masa: 60, tarikan: 4, soalan: [] } : klon(S.sets.find(s => s.id === id)); soalan(); } },
-      S.sets.map(s => h('option', { value: s.id, textContent: s.tajuk })), h('option', { value: '+', textContent: '+ Set baharu' })); pilih.value = D.id || '+';
+    const kembali = h('button', { className: 'btn', textContent: '‹ Semua topik', onclick: () => { if (bolehTinggal()) buka(null); } });
+    // Guna semula soalan daripada topik lain
+    const lain = S.sets.filter(t => t.id !== D.id && t.soalan.length), kotakLama = h('div', { className: 'bahagian' });
+    function soalanLama(id) {
+      const t = lain.find(x => x.id === id); if (!t) return kotakLama.replaceChildren();
+      const ada = new Set(D.soalan.map(x => x.q.trim())), tanda = t.soalan.map(x => h('input', { type: 'checkbox', checked: !ada.has(x.q.trim()), onchange: kiraPilih }));
+      const semua = h('input', { type: 'checkbox', onchange: e => { tanda.forEach(c => { c.checked = e.target.checked; }); kiraPilih(); } });
+      const masuk = h('button', { className: 'btn utama', onclick: () => {
+        const baru = salinSoalan(t.soalan.filter((_, i) => tanda[i].checked)); D.soalan.push(...baru); ubah(); lukis(); pilihLama.value = '';
+        kotakLama.replaceChildren(status(`${baru.length} soalan ditambah. Tekan Simpan topik untuk menyimpannya.`));
+      } });
+      function kiraPilih() { const n = tanda.filter(c => c.checked).length; masuk.textContent = `Tambah ${n} soalan`; masuk.disabled = !n; semua.checked = n === tanda.length; semua.indeterminate = n > 0 && n < tanda.length; }
+      kotakLama.replaceChildren(h('div', { className: 'pilih-soalan' }, h('label', {}, semua, h('b', { textContent: 'Pilih semua' })), t.soalan.map((x, i) => h('label', {}, tanda[i], h('span', { dir: arah(x.q) }, x.q, ada.has(x.q.trim()) && h('small', { className: 'nota', textContent: ' (sudah ada)' }))))), h('div', {}, masuk));
+      kiraPilih();
+    }
+    const pilihLama = h('select', { onchange: e => soalanLama(e.target.value) }, h('option', { value: '', textContent: 'Pilih topik…' }), lain.map(t => h('option', { value: t.id, textContent: `${t.tajuk} (${t.soalan.length} soalan)` })));
     const med = (label, k, sifat) => h('label', { className: 'medan' }, label, h('input', { value: D[k], ...sifat, oninput: e => { D[k] = e.target.value; ubah(); } }));
     // Muat naik
     const fail = h('input', { type: 'file', accept: '.xlsx,.xls,.csv,.docx,.pdf', hidden: true, onchange: e => { terima(e.target.files[0]); e.target.value = ''; } });
@@ -97,25 +123,27 @@
       if (!f) return; mu.replaceChildren(status(`Membaca ${f.name}…`));
       try {
         const baru = await Import.baca(f), kurang = baru.filter(s => s.betul < 0).length;
-        const masukkan = ganti => () => { baru.forEach(s => { s.id = uid(); }); D.soalan = ganti ? baru : [...D.soalan, ...baru]; ubah(); lukis(); mu.replaceChildren(status(`${baru.length} soalan dimasukkan. Semak di bawah, kemudian tekan Simpan set.`)); kira.scrollIntoView({ behavior: 'smooth' }); };
+        const topikBaru = () => { if (bolehTinggal()) { baru.forEach(s => { s.id = uid(); }); buka({ ...topikKosong(), tajuk: f.name.replace(/\.[^.]+$/, '').slice(0, 90), soalan: baru }, true); } };
+        const masukkan = ganti => () => { if (ganti && !confirm(`Ganti semua soalan dalam topik "${D.tajuk}"? Soalan lama topik ini akan hilang selepas disimpan.`)) return; baru.forEach(s => { s.id = uid(); }); D.soalan = ganti ? baru : [...D.soalan, ...baru]; ubah(); lukis(); mu.replaceChildren(status(`${baru.length} soalan dimasukkan. Semak di bawah, kemudian tekan Simpan topik.`)); kira.scrollIntoView({ behavior: 'smooth' }); };
         mu.replaceChildren(h('p', { textContent: `${baru.length} soalan ditemui dalam ${f.name}.` }), kurang ? status(`${kurang} soalan tiada jawapan betul. Soalan itu akan ditanda merah untuk anda pilih jawapannya.`, true) : '',
-          h('div', { className: 'bar' }, h('button', { className: 'btn utama', textContent: 'Tambah pada set ini', onclick: masukkan(false) }), D.soalan.length ? h('button', { className: 'btn', textContent: 'Ganti semua soalan', onclick: masukkan(true) }) : ''));
+          h('div', { className: 'bar' }, D.soalan.length ? h('button', { className: 'btn utama', textContent: 'Jadikan topik baharu', onclick: topikBaru }) : '', h('button', { className: D.soalan.length ? 'btn' : 'btn utama', textContent: 'Tambah pada topik ini', onclick: masukkan(false) }), D.soalan.length ? h('button', { className: 'btn', textContent: 'Ganti semua soalan', onclick: masukkan(true) }) : ''));
       } catch (e) { mu.replaceChildren(status(e.message, true)); }
     }
-    const simpan = h('button', { className: 'btn utama', textContent: 'Simpan set', onclick: () => {
+    const simpan = h('button', { className: 'btn utama', textContent: 'Simpan topik', onclick: () => {
       const i = D.soalan.findIndex(s => !lengkap(s));
-      if (!D.tajuk.trim()) return m.replaceChildren(status('Isi tajuk set dahulu.', true));
+      if (!D.tajuk.trim()) return m.replaceChildren(status('Isi nama topik dahulu.', true));
       if (!D.soalan.length) return m.replaceChildren(status('Tambah sekurang-kurangnya satu soalan.', true));
       if (i >= 0) { m.replaceChildren(status(`Soalan ${i + 1} belum lengkap. Isi sekurang-kurangnya dua jawapan dan pilih yang betul.`, true)); senarai.children[i].scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       buat(simpan, async () => {
         // Buang jawapan kosong tanpa mengubah jawapan yang betul
         const kirim = { ...D, soalan: D.soalan.map(s => { const a = s.a.map((t, i) => [t.trim(), i]).filter(x => x[0]); return { id: s.id, q: s.q, a: a.map(x => x[0]), betul: a.findIndex(x => x[1] === s.betul) }; }) };
-        const { id } = await api('set.save', kirim); S.ubah = false; S.sets = (await api('boot')).sets; S.draf = klon(S.sets.find(s => s.id === id)); if (badan === isi) { soalan(); badan.querySelector('.simpan-bar').append(status('Set disimpan.')); }
+        const { id } = await api('set.save', kirim); S.ubah = false; S.sets = (await api('boot')).sets; S.draf = klon(S.sets.find(s => s.id === id)); if (badan === isi) { soalan(); badan.querySelector('.simpan-bar').append(status('Topik disimpan.')); }
       }, x => m.replaceChildren(x));
     } });
-    const padam = h('button', { className: 'btn bahaya', textContent: 'Padam set', onclick: () => { if (confirm(`Padam set "${D.tajuk}" dan semua soalannya? Markah lama kekal.`)) buat(padam, async () => { await api('set.delete', { id: D.id }); S.ubah = false; S.draf = null; S.sets = (await api('boot')).sets; soalan(); }, x => m.replaceChildren(x)); } });
-    isi.replaceChildren(h('div', { className: 'bar' }, h('label', { className: 'medan' }, 'Set', pilih), med('Tajuk set', 'tajuk', { maxLength: 90, dir: 'auto' }), med('Masa (saat)', 'masa', { type: 'number', min: 10, max: 3600 }), med('Beza tarikan untuk menang', 'tarikan', { type: 'number', min: 1, max: 20 })),
+    const padam = h('button', { className: 'btn bahaya', textContent: 'Padam topik', onclick: () => { if (confirm(`Padam topik "${D.tajuk}" dan semua soalannya? Markah lama kekal.`)) buat(padam, async () => { await api('set.delete', { id: D.id }); S.ubah = false; S.draf = null; S.sets = (await api('boot')).sets; soalan(); }, x => m.replaceChildren(x)); } });
+    isi.replaceChildren(h('div', {}, kembali), h('div', { className: 'bar' }, med('Nama topik', 'tajuk', { maxLength: 90, dir: 'auto' }), med('Masa (saat)', 'masa', { type: 'number', min: 10, max: 3600 }), med('Beza tarikan untuk menang', 'tarikan', { type: 'number', min: 1, max: 20 })),
       h('section', {}, h('h2', { textContent: 'Muat naik soalan' }), lepas, h('details', {}, h('summary', { textContent: 'Contoh susunan untuk Word dan PDF' }), h('pre', { textContent: '1. Ibu negara Malaysia ialah\nA. Ipoh\nB. Kuala Lumpur\nC. Melaka\nJawapan: B\n\nJawapan juga boleh disenaraikan di hujung fail:\nSkema Jawapan\n1. B\n2. A' }))),
+      lain.length ? h('section', {}, h('h2', { textContent: 'Guna semula soalan lama' }), h('label', { className: 'medan' }, 'Ambil daripada topik', pilihLama), kotakLama) : '',
       h('section', {}, kira, senarai, h('div', {}, h('button', { className: 'btn', textContent: '+ Tambah soalan', onclick: () => { D.soalan.push({ id: uid(), q: '', a: [], betul: -1 }); ubah(); lukis(); senarai.lastChild.querySelector('textarea').focus(); } }))),
       h('div', { className: 'simpan-bar' }, simpan, D.id && S.sets.length > 1 && padam, m));
     lukis();

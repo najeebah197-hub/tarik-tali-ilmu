@@ -194,7 +194,7 @@
     $('nota-mula').textContent = 'Mengemas kini soalan…';
     TT.hantar();
     TT.api('boot').then(d => {
-      const baru = d.sets.filter(sah); if (!baru.length) throw new Error('Tiada set soalan dalam database.');
+      const baru = d.sets.filter(sah); if (!baru.length) throw new Error('Tiada topik dalam database.');
       sets = baru; simpan('tt-set', sets); $('nota-mula').textContent = '';
       if (!G) isiSet();
     }).catch(e => { $('nota-mula').textContent = e.message + ' Menggunakan soalan yang tersimpan dalam peranti.'; });
