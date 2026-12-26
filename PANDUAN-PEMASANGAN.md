@@ -26,6 +26,7 @@ Dalam repository: **Settings > Pages > Deploy from a branch**, pilih **main** da
 - Permainan: `index.html`. Panel guru: `guru.html`.
 - Log masuk ke panel guru dan tukar kata laluan pada tab **Kata laluan**.
 - Topik baharu: panel guru > **Soalan** > **+ Tambah topik**. Topik lama kekal tersimpan dan boleh dipilih semula di skrin permainan.
+- Tukar bahasa paparan (Melayu, Arab, Inggeris): menu bahasa di skrin mula atau di atas panel guru. Soalan kekal dalam bahasa asal ia ditulis.
 - Terlupa kata laluan: jalankan fungsi `resetKataLaluan` dalam Apps Script dan lihat log.
 - Jika `Kode.gs` diubah: **Deploy > Manage deployments > Edit > New version**. URL kekal sama.
 - Jangan kongsi fail Google Sheets atau projek Apps Script dengan murid.

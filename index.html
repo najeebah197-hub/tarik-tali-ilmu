@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tarik Tali Ilmu: Banin lawan Banat</title>
 <link rel="icon" href="assets/ikon.png">
-<link rel="stylesheet" href="css/style.css?v=7">
+<link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body>
 <div class="main">
@@ -26,14 +26,14 @@
   </header>
   <div class="gelanggang"><canvas id="arena" role="img" aria-label="Dua pasukan menarik tali"></canvas></div>
   <main class="panel2">
-    <section class="panel kiri"><p class="giliran" id="giliran-kiri"></p><p class="soalan" id="soalan-kiri"></p><div class="pilihan" id="pilihan-kiri"></div></section>
-    <section class="panel kanan"><p class="giliran" id="giliran-kanan"></p><p class="soalan" id="soalan-kanan"></p><div class="pilihan" id="pilihan-kanan"></div></section>
+    <section class="panel kiri"><p class="giliran" dir="auto" id="giliran-kiri"></p><p class="soalan" id="soalan-kiri"></p><div class="pilihan" id="pilihan-kiri"></div></section>
+    <section class="panel kanan"><p class="giliran" dir="auto" id="giliran-kanan"></p><p class="soalan" id="soalan-kanan"></p><div class="pilihan" id="pilihan-kanan"></div></section>
   </main>
 </div>
 
 <div class="tirai" id="t-mula">
   <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="h-mula">
-    <div class="tajuk-dialog"><h2 id="h-mula">Tarik Tali Ilmu</h2><a class="btn" href="guru.html">Panel guru</a></div>
+    <div class="tajuk-dialog"><h2 id="h-mula">Tarik Tali Ilmu</h2><div class="kaki"><select class="kotak-bahasa pilih-bahasa" aria-label="Bahasa"></select><a class="btn" href="guru.html">Panel guru</a></div></div>
     <div class="baris-medan">
       <label class="medan">Topik<select id="f-set"></select></label>
       <label class="medan">Kelas<input id="f-kelas" maxlength="40" placeholder="Contoh: 4 Mutiara" autocomplete="off"></label>
@@ -59,11 +59,12 @@
 </div>
 <div class="konfeti" id="konfeti" aria-hidden="true"></div>
 
-<script src="js/config.js?v=7"></script>
-<script src="js/api.js?v=7"></script>
-<script src="js/soalan-asas.js?v=7"></script>
-<script src="js/sprite-data.js?v=7"></script>
-<script src="js/arena.js?v=7"></script>
-<script src="js/game.js?v=7"></script>
+<script src="js/bahasa.js?v=8"></script>
+<script src="js/config.js?v=8"></script>
+<script src="js/api.js?v=8"></script>
+<script src="js/soalan-asas.js?v=8"></script>
+<script src="js/sprite-data.js?v=8"></script>
+<script src="js/arena.js?v=8"></script>
+<script src="js/game.js?v=8"></script>
 </body>
 </html>

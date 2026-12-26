@@ -97,6 +97,15 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 @media(max-width:900px){.dua,.semakan{grid-template-columns:1fr}.atas{grid-template-columns:1fr auto;padding:8px 12px}.atas h1{grid-column:1/-1;display:none}.papan{gap:10px}.skor span{max-width:16vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 @media(max-width:560px){.pemain{padding:6px}.warna{grid-template-columns:repeat(4,minmax(0,1fr))}.putar{grid-template-columns:24px minmax(0,1fr) 24px;font-size:.78rem}.suis button{font-size:.7rem}.baris-medan{grid-template-columns:1fr}.skor span{display:none}.alat .pilih-kecil{display:none}.pilihan{grid-template-columns:1fr}.kaki .utama{margin:0;width:100%}}
 
+/* Bahasa Arab: teks dari kanan, tetapi susunan pasukan kekal seperti gelanggang */
+.kotak-bahasa{border:1px solid var(--garis);background:var(--kad);color:var(--teks);border-radius:10px;padding:6px 10px;min-height:44px;font-weight:700}
+.kepala-guru .kotak-bahasa{min-height:36px;padding:2px 8px;font-size:.9rem}
+.dua,.semakan,.putar{direction:ltr}
+[dir=rtl] .pasukan>.medan,[dir=rtl] .semakan>div{direction:rtl}
+[dir=rtl] .kad-topik h3{text-align:right}
+[dir=rtl] :is(th,td){text-align:right}
+[dir=rtl] :is(td,th).no{text-align:left}
+
 /* ---------- Panel guru ---------- */
 .guru{max-width:1180px;margin:0 auto;padding:20px 16px 80px;display:grid;gap:20px}
 .kepala-guru{background:var(--navy);color:#fff}

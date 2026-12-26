@@ -25,7 +25,7 @@
   const TERANG = { b_melayu: .77, b_kurta: .72, b_sukan: .77, g_sukan: .75, g_jubah: .6, g_kurung: .54 };   // kecerahan kain asal
   const gambar = {}, tukar = {};
   const muat = Promise.all([...Object.keys(S.body), ...Object.keys(S.head), ...Object.keys(S.kain).map(n => 'kain_' + n), 'tangan'].map(async n => {
-    const i = new Image(); i.src = `assets/${n}.webp?v=6`; await i.decode(); gambar[n] = i;
+    const i = new Image(); i.src = `assets/${n}.webp?v=8`; await i.decode(); gambar[n] = i;
   }));
 
   function cache(k, bina) {

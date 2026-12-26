@@ -1,7 +1,8 @@
 /* Baca soalan daripada Excel, CSV, Word dan PDF. betul = -1 bermaksud jawapan belum dikenal pasti. */
 (() => {
+  const { tr } = Bahasa;
   const pustaka = {};
-  const muat = f => pustaka[f] ||= new Promise((ya, tidak) => { const s = document.createElement('script'); s.src = 'vendor/' + f; s.onload = ya; s.onerror = () => { delete pustaka[f]; tidak(new Error('Pustaka pembaca fail gagal dimuat. Muat semula halaman.')); }; document.head.append(s); });
+  const muat = f => pustaka[f] ||= new Promise((ya, tidak) => { const s = document.createElement('script'); s.src = 'vendor/' + f; s.onload = ya; s.onerror = () => { delete pustaka[f]; tidak(new Error(tr('Pustaka pembaca fail gagal dimuat. Muat semula halaman.'))); }; document.head.append(s); });
   // Huruf A-D, أ ب ج د, atau nombor 1-4 kepada indeks
   const HURUF = { A: 0, B: 1, C: 2, D: 3, 'أ': 0, 'ا': 0, 'ب': 1, 'ج': 2, 'د': 3 };
   const angka = s => String(s).replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x660);
@@ -94,10 +95,10 @@
           L.push(s);
         }
       }
-      if (!L.join('').trim()) throw new Error('PDF ini tiada teks, mungkin hasil imbasan. Taip soalan itu dalam templat Excel.');
+      if (!L.join('').trim()) throw new Error(tr('PDF ini tiada teks, mungkin hasil imbasan. Taip soalan itu dalam templat Excel.'));
       hasil = daripadaTeks(L);
-    } else throw new Error('Pilih fail .xlsx, .xls, .csv, .docx atau .pdf.');
-    if (!hasil.length) throw new Error('Tiada soalan ditemui. Bandingkan susunan fail anda dengan contoh di bawah.');
+    } else throw new Error(tr('Pilih fail .xlsx, .xls, .csv, .docx atau .pdf.'));
+    if (!hasil.length) throw new Error(tr('Tiada soalan ditemui. Bandingkan susunan fail anda dengan contoh di bawah.'));
     return hasil;
   }
   async function tulisExcel(nama, helaian) {

@@ -1,12 +1,13 @@
 /* Sambungan ke database + simpanan sementara dalam peranti */
 (() => {
+  const { tr } = Bahasa;
   const url = String(window.APP_CONFIG?.GAS_URL || '').trim();
   const sedia = /^https?:\/\//.test(url) && !/GANTI|XXXX/.test(url);
   const baca = (k, asal) => { try { return JSON.parse(localStorage.getItem(k)) ?? asal; } catch { return asal; } };
   const simpan = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 
   async function api(action, data = {}) {
-    if (!sedia) throw new Error('Database belum disambung. Isi URL Apps Script dalam js/config.js.');
+    if (!sedia) throw new Error(tr('Database belum disambung. Isi URL Apps Script dalam js/config.js.'));
     let res;
     const had = new AbortController(), t = setTimeout(() => had.abort(), 45000);
     try {
@@ -16,9 +17,9 @@
         body: JSON.stringify({ action, data, token: sessionStorage.getItem('tt-token') || '' })
       });
       res = await r.json();
-    } catch { throw new Error('Tidak dapat menghubungi database. Semak sambungan internet.'); }
+    } catch { throw new Error(tr('Tidak dapat menghubungi database. Semak sambungan internet.')); }
     finally { clearTimeout(t); }
-    if (!res.success) { const e = new Error(res.message || 'Ralat tidak diketahui.'); e.code = res.code; throw e; }
+    if (!res.success) { const e = new Error(tr(res.message || 'Ralat tidak diketahui.')); e.code = res.code; throw e; }
     return res.data;
   }
 
