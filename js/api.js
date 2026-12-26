@@ -28,6 +28,7 @@
   function hantar() {
     if (!sedia) return Promise.resolve(false);
     return sedangHantar ||= (async () => {
+      await null;   // pastikan sedangHantar ditetapkan sebelum dikosongkan semula, walaupun giliran kosong
       try {
         for (let r; (r = giliran()[0]);) {
           await api('match.save', r);
