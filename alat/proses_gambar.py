@@ -4,12 +4,12 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as N
 SRC, OUT = sys.argv[1], sys.argv[2]
-HEAD = {'cap':3,'songkok':4,'kopiah':5,'khimar':6,'sarung':7,'bawal':8}
+HEAD = {'cap':3,'songkok':4,'kopiah':5,'khimar':18,'sarung':16,'bawal':17}
 BODY = {'g_sukan':9,'g_jubah':10,'g_kurung':11,'b_sukan':12,'b_kurta':13,'b_melayu':14}
 
 # skala, paksi x, dagu y, panjang tudung bawah dagu, pengecilan lebar
 UKUR = {'cap':(.365,115,289,0,1),'songkok':(.35,123,309,0,1),'kopiah':(.32,134,327,0,1),
-        'khimar':(.385,166,254,102,1.03),'sarung':(.38,150,264,72,1.02),'bawal':(.36,164,275,84,1)}
+        'khimar':(.315,163,254,94,1.16),'sarung':(.32,145,250,74,1.14),'bawal':(.30,161,271,82,1.1)}
 
 def key(i):
     a = np.asarray(Image.open(f'{SRC}/{i}.png').convert('RGB')).astype(float)
@@ -36,7 +36,13 @@ def parts(im):
     return r
 def save(c,p): Image.fromarray(c.round().clip(0,255).astype('uint8'),'RGBA').save(p,'WEBP',quality=90,method=6)
 
-meta={'body':{},'head':{}}
+# Pilihan: argumen ketiga ialah nama yang hendak diproses semula sahaja, contohnya bawal,sarung
+HANYA = sys.argv[3].split(',') if len(sys.argv)>3 else None
+DATA = os.path.join(OUT,'..','js','sprite-data.js')
+if HANYA:
+    t=open(DATA).read(); meta=json.loads(t[t.index('{'):t.rindex('}')+1]); meta.pop('fw'); meta.pop('fh')
+    HEAD={k:v for k,v in HEAD.items() if k in HANYA}; BODY={k:v for k,v in BODY.items() if k in HANYA}
+else: meta={'body':{},'head':{}}
 for name,i in BODY.items():
     ps=sorted(parts(key(i)),key=lambda p:(p[1]>800,p[0]))      # susun ikut baris, lajur
     row1,row2=ps[:3],sorted(ps[3:],key=lambda p:p[0])
@@ -66,9 +72,7 @@ for name,i in BODY.items():
 
 for name,i in HEAD.items():
     im=key(i)
-    if name=='khimar': im=im[:,::-1].copy()                     # gambar asal menghadap kiri
     ps=sorted(parts(im),key=lambda p:p[0])
-    if name=='khimar': ps=ps[::-1]
     girl=name in('khimar','sarung','bawal'); cells=[]
     for x0,y0,c in ps:
         h,w=c.shape[:2]
@@ -82,15 +86,15 @@ for name,i in HEAD.items():
     for (c,*_) in cells:
         h,w=c.shape[:2]; pm=c.copy(); pm[...,:3]*=pm[...,3:]/255
         atas=ay*K; bawah=(h-ay)*K; jb=min(bawah,panjang*2) if panjang else bawah
-        OH,OW=int(atas+jb)+2,int(w*K)+2
+        M=40; OH,OW=int(atas+jb)+2,int(w*K)+2+2*M                 # M: ruang tepi untuk kain yang dilebarkan
         yy,xx=np.mgrid[0:OH,0:OW].astype(float)
         t=np.clip((yy-atas)/max(jb,1),0,1); sy=np.where(yy<atas,yy/K,ay+t*(h-ay))
         z=np.clip((yy-atas+20)/70,0,1); f=1+(1/lebar-1)*z*z*(3-2*z)
-        sx=ax+(xx-ax*K)/K*f
+        sx=ax+(xx-M-ax*K)/K*f
         pmb=N.gaussian_filter(pm,(.45/K if K<.9 else 0,.45/K if K<.9 else 0,0))
         o=np.dstack([N.map_coordinates(pmb[...,q],[sy,sx],order=1,cval=0) for q in range(4)])
         o[...,:3]/=np.maximum(o[...,3:],1)/255; out.append(o)
     H,W=out[0].shape[0],max(o.shape[1] for o in out); s=np.zeros((H,W*4,4))
     for k,o in enumerate(out): s[:o.shape[0],k*W:k*W+o.shape[1]]=o
-    save(s,f'{OUT}/{name}.webp'); meta['head'][name]={'w':W,'h':H,'ax':round(ax*K,1),'ay':round(ay*K,1)}
-open(os.path.join(OUT,'..','js','sprite-data.js'),'w').write('/* Dijana oleh alat/proses_gambar.py */\nwindow.SPRITE = '+json.dumps({'fw':320,'fh':380,**meta})+';\n')
+    save(s,f'{OUT}/{name}.webp'); meta['head'][name]={'w':W,'h':H,'ax':round(ax*K+M,1),'ay':round(ay*K,1)}
+open(DATA,'w').write('/* Dijana oleh alat/proses_gambar.py */\nwindow.SPRITE = '+json.dumps({'fw':320,'fh':380,**meta})+';\n')

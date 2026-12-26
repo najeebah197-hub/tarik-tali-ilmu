@@ -18,7 +18,7 @@
   };
   const gambar = {}, tukar = {};
   const muat = Promise.all([...Object.keys(S.body), ...Object.keys(S.head)].map(async n => {
-    const i = new Image(); i.src = `assets/${n}.webp?v=2`; await i.decode(); gambar[n] = i;
+    const i = new Image(); i.src = `assets/${n}.webp?v=3`; await i.decode(); gambar[n] = i;
   }));
 
   // Tukar warna kain sahaja; kulit, kasut, seluar gelap dan garis luar tidak berubah
