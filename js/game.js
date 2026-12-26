@@ -1,6 +1,6 @@
 /* Peraturan permainan. Kekal seperti versi Canva: kedua-dua pasukan menjawab serentak, beza N tarikan menang serta-merta. */
 (() => {
-  const { h, teks, arah, baca, simpan, uid } = TT, { GAYA, WARNA, muat, potret, Arena } = Watak;
+  const { h, teks, arah, baca, simpan, uid } = TT, { GAYA, WARNA, BOLEH_WARNA, warnaKepala, muat, potret, Arena } = Watak;
   const $ = id => document.getElementById(id), SISI = ['kiri', 'kanan'];
   const jantina = { kiri: 'lelaki', kanan: 'perempuan' };
   const asal = () => ({
@@ -9,6 +9,12 @@
     kanan: { nama: 'BANAT', pemain: [['bawal', 'g_kurung'], ['sarung', 'g_sukan'], ['khimar', 'g_jubah']].map(([kepala, baju]) => ({ nama: '', kepala, baju, warna: 'maroon' })) }
   });
   const T = { ...asal(), ...baca('tt-tetapan', {}) };
+  // Tetapan daripada versi lama mungkin mengandungi data yang tidak lagi digunakan; ambil medan yang dikenali sahaja
+  for (const s of SISI) {
+    const a = asal()[s], t = T[s] || a, g = GAYA[jantina[s]], ada = (jenis, v, lain) => g[jenis].some(x => x[0] === v) ? v : lain;
+    T[s] = { nama: String(t.nama ?? a.nama), pemain: a.pemain.map((d, i) => { const p = t.pemain?.[i] || d; return {
+      nama: String(p.nama || ''), kepala: ada('kepala', p.kepala, d.kepala), baju: ada('baju', p.baju, d.baju), warna: WARNA[p.warna] ? p.warna : d.warna, warnaKepala: WARNA[p.warnaKepala] ? p.warnaKepala : (s === 'kiri' ? 'biru' : 'ungu') }; }) };
+  }
   const ingat = () => simpan('tt-tetapan', T);
   const sah = s => s && s.id && Array.isArray(s.soalan) && s.soalan.length;
   let sets = baca('tt-set', []).filter(sah); if (!sets.length) sets = [SET_ASAS];
@@ -36,17 +42,30 @@
     const nama = jenis => (g[jenis].find(x => x[0] === p[jenis]) || g[jenis][0])[1];
     const putar = jenis => {
       const label = h('span', { textContent: nama(jenis) });
-      const ubah = n => () => { const s = g[jenis], k = s.findIndex(x => x[0] === p[jenis]); p[jenis] = s[(k + n + s.length) % s.length][0]; label.textContent = nama(jenis); segar(); };
+      const ubah = n => () => { const s = g[jenis], k = s.findIndex(x => x[0] === p[jenis]); p[jenis] = s[(k + n + s.length) % s.length][0]; label.textContent = nama(jenis); if (jenis === 'kepala') bahagian(BOLEH_WARNA[p.kepala] ? 'kepala' : 'baju'); segar(); };
       const apa = jenis === 'baju' ? 'baju' : sisi === 'kiri' ? 'penutup kepala' : 'tudung';
       return h('div', { className: 'putar' }, h('button', { type: 'button', textContent: '‹', 'aria-label': `${apa} sebelum`, onclick: ubah(-1) }), label, h('button', { type: 'button', textContent: '›', 'aria-label': `${apa} seterusnya`, onclick: ubah(1) }));
     };
     const warna = h('div', { className: 'warna' }, Object.entries(WARNA).map(([k, w]) => {
-      const b = h('button', { type: 'button', title: w[0], 'aria-label': `Warna baju ${w[0]}`, 'aria-pressed': String(k === p.warna), onclick: () => { p.warna = k; [...warna.children].forEach(x => x.setAttribute('aria-pressed', String(x === b))); segar(); } });
-      b.style.setProperty('--w', w[4]); return b;
+      const b = h('button', { type: 'button', title: w[0], 'aria-label': w[0], onclick: () => { p[mana === 'kepala' ? 'warnaKepala' : 'warna'] = k; tanda(); segar(); } });
+      b.style.setProperty('--w', w[4]); b._w = k; return b;
     }));
+    // Satu palet untuk dua bahagian: pilih dahulu cap/tudung atau baju, kemudian warnanya
+    let mana = 'baju';
+    const tab = ['kepala', 'baju'].map(m => h('button', { type: 'button', onclick: () => bahagian(m) })), suis = h('div', { className: 'suis', role: 'group', 'aria-label': 'Bahagian yang diwarnakan' }, tab);
+    const tanda = () => {
+      const kini = mana === 'kepala' ? warnaKepala(p) : p.warna, apa = mana === 'baju' ? 'baju' : sisi === 'kiri' ? 'cap' : 'tudung';
+      [...warna.children].forEach(b => { b.setAttribute('aria-pressed', String(b._w === kini)); b.setAttribute('aria-label', `Warna ${apa} ${WARNA[b._w][0]}`); });
+    };
+    function bahagian(m) {
+      mana = m; const boleh = !!BOLEH_WARNA[p.kepala];
+      tab[0].textContent = sisi === 'kiri' ? 'Warna cap' : 'Warna tudung'; tab[1].textContent = 'Warna baju'; tab[0].hidden = !boleh;
+      tab.forEach((b, i) => b.setAttribute('aria-pressed', String((i ? 'baju' : 'kepala') === mana))); tanda();
+    }
+    bahagian(BOLEH_WARNA[p.kepala] ? 'kepala' : 'baju');
     const el = h('div', { className: 'pemain' }, kanvas,
       h('input', { value: p.nama, maxLength: 30, placeholder: `Pemain ${i + 1}`, 'aria-label': `Nama pemain ${i + 1}`, dir: 'auto', autocomplete: 'off', oninput: e => { p.nama = e.target.value.trim(); ingat(); } }),
-      putar('kepala'), putar('baju'), warna);
+      putar('kepala'), putar('baju'), suis, warna);
     requestAnimationFrame(segar);
     return el;
   }

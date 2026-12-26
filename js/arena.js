@@ -14,22 +14,57 @@
   // [nama, hue, saturasi x, cerah x, warna butang]
   const WARNA = {
     biru: ['Biru', 212, 1, 1, '#3b78c2'], maroon: ['Maroon', 350, 1.25, .95, '#a32a45'], hijau: ['Hijau', 152, 1, .9, '#2c8a62'],
-    ungu: ['Ungu', 282, .9, 1, '#8a4fa3'], jingga: ['Jingga', 24, 1.15, 1.2, '#dd7a35'], firus: ['Firus', 184, 1, 1, '#2f9aa3']
+    ungu: ['Ungu', 282, .9, 1, '#8a4fa3'], jingga: ['Jingga', 24, 1.15, 1.2, '#dd7a35'], firus: ['Firus', 184, 1, 1, '#2f9aa3'],
+    // pastel: warna butang digunakan terus sebagai warna kain
+    merahjambu: ['Merah jambu pastel', 0, 0, 0, '#f6bfd0'], pic: ['Pic pastel', 0, 0, 0, '#fbcfae'], kuning: ['Kuning pastel', 0, 0, 0, '#f7e6a1'],
+    pudina: ['Hijau pudina pastel', 0, 0, 0, '#b5e3c8'], langit: ['Biru langit pastel', 0, 0, 0, '#b3d9f2'], lavender: ['Lavender pastel', 0, 0, 0, '#d3c3ee']
   };
+  const BOLEH_WARNA = { cap: 'biru', bawal: 'ungu', sarung: 'ungu', khimar: 'ungu' };      // penutup kepala yang boleh ditukar warna + warna asal
+  const warnaKepala = p => WARNA[p.warnaKepala] ? p.warnaKepala : BOLEH_WARNA[p.kepala];
+  const rgb = w => [1, 3, 5].map(i => parseInt(WARNA[w][4].slice(i, i + 2), 16));
+  const TERANG = { b_melayu: .77, b_kurta: .72, b_sukan: .77, g_sukan: .75, g_jubah: .6, g_kurung: .54 };   // kecerahan kain asal
   const gambar = {}, tukar = {};
   const muat = Promise.all([...Object.keys(S.body), ...Object.keys(S.head), ...Object.keys(S.kain).map(n => 'kain_' + n), 'tangan'].map(async n => {
-    const i = new Image(); i.src = `assets/${n}.webp?v=4`; await i.decode(); gambar[n] = i;
+    const i = new Image(); i.src = `assets/${n}.webp?v=5`; await i.decode(); gambar[n] = i;
   }));
+
+  function cache(k, bina) {
+    if (tukar[k]) { const c = tukar[k]; delete tukar[k]; return (tukar[k] = c); }
+    const lama = Object.keys(tukar); if (lama.length > 19) delete tukar[lama[0]];   // had memori
+    const c = bina(); if (!c.getContext) return (tukar[k] = c);
+    const licin = document.createElement('canvas'); licin.width = c.width; licin.height = c.height; licin.getContext('2d').drawImage(c, 0, 0);   // salinan untuk kad grafik: lebih laju dilukis
+    return (tukar[k] = licin);
+  }
+  // Warna cap atau tudung; muka, rambut dan garis luar tidak berubah. nama = helaian gambar
+  function kainKepala(nama, warna, cap) {
+    if (warna === (cap ? 'biru' : 'ungu')) return gambar[nama];
+    return cache(nama + warna, () => {
+      const im = gambar[nama], c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+      const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+      try {
+        const d = x.getImageData(0, 0, c.width, c.height), p = d.data, W = rgb(warna), [h1, h2, asas] = cap ? [200, 262, .72] : [240, 312, .76];
+        for (let i = 0; i < p.length; i += 4) {
+          if (!p[i + 3]) continue;
+          const r = p[i] / 255, g = p[i + 1] / 255, b = p[i + 2] / 255, mx = Math.max(r, g, b), q = mx - Math.min(r, g, b);
+          if (mx < .06 || q / mx < .15) continue;
+          let hu = mx === r ? ((g - b) / q) % 6 : mx === g ? (b - r) / q + 2 : (r - g) / q + 4; hu = (hu * 60 + 360) % 360;
+          if (hu < h1 || hu > h2) continue;
+          const m = Math.min(1, (q / mx - .15) / .15), k = Math.min(1.12, mx / asas);
+          for (let j = 0; j < 3; j++) p[i + j] += (Math.min(255, W[j] * k) - p[i + j]) * m;
+        }
+        x.putImageData(d, 0, 0);
+      } catch { return im; }
+      return c;
+    });
+  }
 
   // Tukar warna kain sahaja; kulit, kasut, seluar gelap dan garis luar tidak berubah
   function badan(nama, warna) {
-    const k = nama + warna;
-    if (tukar[k]) { const c = tukar[k]; delete tukar[k]; return (tukar[k] = c); }
-    const lama = Object.keys(tukar); if (lama.length > 11) delete tukar[lama[0]];   // had memori
+    return cache(nama + warna, () => {
     const im = gambar[nama], c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
     const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
     try {
-      const d = x.getImageData(0, 0, c.width, c.height), p = d.data, [, H, SX, VX] = WARNA[warna] || WARNA.biru;
+      const d = x.getImageData(0, 0, c.width, c.height), p = d.data, [, H, SX, VX] = WARNA[warna] || WARNA.biru, pastel = WARNA[warna] && !SX && rgb(warna);
       const vmin = nama === 'b_kurta' ? .4 : .2, lembut = nama === 'b_kurta' ? .05 : .1;
       for (let i = 0; i < p.length; i += 4) {
         if (!p[i + 3]) continue;
@@ -37,26 +72,32 @@
         if (mx < vmin || q / mx < .28) continue;
         let hu = mx === r ? ((g - b) / q) % 6 : mx === g ? (b - r) / q + 2 : (r - g) / q + 4; hu = (hu * 60 + 360) % 360;
         if (hu < 195 || hu > 320) continue;
+        if (pastel) {
+          const m = nama === 'b_melayu' ? had((mx - .4) / .06, 0, 1) : Math.min(1, (mx - vmin) / lembut), k = Math.min(1.05, (mx / TERANG[nama]) ** .7);
+          for (let j = 0; j < 3; j++) p[i + j] += (Math.min(255, pastel[j] * k) - p[i + j]) * m;
+          continue;
+        }
         const s = Math.min(1, q / mx * SX), v = Math.min(1, mx * VX), m = Math.min(1, (mx - vmin) / lembut);
         const f = n => { const t = (n + H / 60) % 6; return v - v * s * Math.max(0, Math.min(t, 4 - t, 1)); };
         p[i] += (f(5) * 255 - p[i]) * m; p[i + 1] += (f(3) * 255 - p[i + 1]) * m; p[i + 2] += (f(1) * 255 - p[i + 2]) * m;
       }
       x.putImageData(d, 0, 0);
     } catch { /* dibuka terus dari fail: kekalkan warna asal */ }
-    return (tukar[k] = c);
+    return c;
+    });
   }
 
   // Lukis seorang watak; (0,0) ialah titik di lantai di bawah badan, menghadap kanan.
   // Kepala berpusing pada pangkal leher, yang terletak tepat di kolar baju bagi setiap pose.
   function lukis(x, p, pose, muka, tunduk = 0) {
-    const B = badan(p.baju, p.warna), H = gambar[p.kepala], m = S.head[p.kepala], [nx, ny] = m.leher, [lx, ly] = S.body[p.baju][pose].leher;
+    const B = badan(p.baju, p.warna), wk = warnaKepala(p), H = wk ? kainKepala(p.kepala, wk, p.kepala === 'cap') : gambar[p.kepala], m = S.head[p.kepala], [nx, ny] = m.leher, [lx, ly] = S.body[p.baju][pose].leher;
     const b = () => x.drawImage(B, (pose % 3) * FW * 2, (pose / 3 | 0) * FH * 2, FW * 2, FH * 2, -FW / 2, -FH, FW, FH);
     const h = () => x.drawImage(H, muka * m.w, 0, m.w, m.h, -nx / 2, -ny / 2, m.w / 2, m.h / 2);
     if (p.baju[0] === 'g') {
       // badan -> kain tudung (dibentuk ikut bahu) -> muka; muka condong dari garis dagu supaya lipatan kain bersambung
       const k = S.kain[p.kepala];
       b(); x.save(); x.translate(lx - FW / 2, ly - FH);
-      x.drawImage(gambar['kain_' + p.kepala], pose * k.w, k.baris[p.baju] * k.h, k.w, k.h - 3, -k.leher[0] / 2, -k.leher[1] / 2, k.w / 2, (k.h - 3) / 2);
+      x.drawImage(kainKepala('kain_' + p.kepala, wk), pose * k.w, k.baris[p.baju] * k.h, k.w, k.h - 3, -k.leher[0] / 2, -k.leher[1] / 2, k.w / 2, (k.h - 3) / 2);
       const dagu = (m.ay - ny) / 2; x.translate(0, dagu); x.transform(1, 0, -tunduk, 1, 0, 0); x.translate(0, -dagu); h(); x.restore();
     } else {
       // kepala + leher -> badan (kolar menutup leher) -> kepala tanpa leher (dagu di hadapan bahu)
@@ -83,6 +124,7 @@
   }
 
   const LEBAR = 1500, TINGGI = 440, LANTAI = 398, TALI = LANTAI - 200, GARIS = 130;
+  const KEADAAN = new WeakMap();                     // keadaan animasi setiap pemain; tidak pernah disimpan bersama tetapan
   const perlahan = matchMedia('(prefers-reduced-motion: reduce)');
   const licin = t => t * t * (3 - 2 * t), had = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -222,7 +264,7 @@
         } else { pose = 5; muka = 3; const v = had((u - .25) / .3, 0, 1); regang = 1 - Math.sin(v * Math.PI) * .09 + nafas * .008; kepala = tenang ? 0 : Math.sin(t * 1.3 + fasa) * .05; }
       }
       // Pertukaran pose: badan baharu bermula dengan leher di tempat pose lama, kemudian bergerak licin ke bentuk asalnya
-      const st = p._a ||= { condong: 0, kepala: 0, lompat: 0, regang: 1, pose };
+      const st = KEADAAN.get(p) || { condong: 0, kepala: 0, lompat: 0, regang: 1, pose }; KEADAAN.set(p, st);
       if (st.pose !== pose) {
         const titik = n => { const [a, b] = S.body[p.baju][n].leher; return [a - FW / 2, b - FH]; }, [ax, ay] = titik(st.pose), [bx, by] = titik(pose);
         if (!tenang) {
@@ -267,5 +309,5 @@
       for (const d of this.debu) { d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= .95; x.fillStyle = `rgba(214,196,160,${d.h * .7})`; x.beginPath(); x.arc(d.x, d.y, d.r * (1.8 - d.h), 0, 7); x.fill(); }
     }
   }
-  window.Watak = { GAYA, WARNA, muat, potret, Arena };
+  window.Watak = { GAYA, WARNA, BOLEH_WARNA, warnaKepala, muat, potret, Arena };
 })();
