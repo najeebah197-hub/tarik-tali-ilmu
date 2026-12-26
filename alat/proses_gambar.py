@@ -1,15 +1,16 @@
 """Tukar 12 gambar skrin hijau (selepas tajamkan.py, 2x) kepada sprite lutsinar + titik sauh (js/sprite-data.js)."""
 import sys, glob, json, os
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import ndimage as N
+from scipy.spatial import ConvexHull
 SRC, OUT = sys.argv[1], sys.argv[2]
 HEAD = {'cap':3,'songkok':4,'kopiah':5,'khimar':18,'sarung':16,'bawal':17}
 BODY = {'g_sukan':9,'g_jubah':10,'g_kurung':11,'b_sukan':12,'b_kurta':13,'b_melayu':14}
 
 # skala, paksi x, dagu y, panjang tudung bawah dagu, pengecilan lebar
 UKUR = {'cap':(.365,115,289,0,1),'songkok':(.35,123,309,0,1),'kopiah':(.32,134,327,0,1),
-        'khimar':(.315,163,254,94,1.16),'sarung':(.32,145,250,74,1.14),'bawal':(.30,161,271,82,1.1)}
+        'khimar':(.315,163,254,80,1),'sarung':(.32,145,250,66,1),'bawal':(.30,161,271,72,1)}
 
 def key(i):
     a = np.asarray(Image.open(f'{SRC}/{i}.png').convert('RGB')).astype(float)
@@ -34,6 +35,16 @@ def parts(im):
         c=im[y0:y1,x0:x1].copy(); c[...,3]*=m
         r.append((x0,y0,c))
     return r
+def ungu(c,muka):
+    """Warnakan kain tudung (putih) kepada ungu; muka tidak berubah."""
+    ys,xs=np.where(muka); q=np.column_stack([xs,ys]); q=q[ConvexHull(q).vertices]          # sampul cembung: mata di tepi turut selamat
+    g=Image.new('L',muka.shape[::-1]); ImageDraw.Draw(g).polygon([tuple(map(int,v)) for v in q],fill=1)
+    m=N.binary_dilation(np.asarray(g)>0,iterations=3)
+    m=N.gaussian_filter(1-m.astype(float),1)[...,None]
+    v=c[...,:3].mean(2,keepdims=True)/255
+    warna=np.clip(v,0,1)**1.7*np.array([158,98,200.])+np.clip(v-.93,0,1)*np.array([260,300,200.])
+    c=c.copy(); c[...,:3]+=(warna-c[...,:3])*m
+    return c
 def save(c,p): Image.fromarray(c.round().clip(0,255).astype('uint8'),'RGBA').save(p,'WEBP',quality=90,method=6)
 
 # Pilihan: argumen ketiga ialah nama yang hendak diproses semula sahaja, contohnya bawal,sarung
@@ -80,6 +91,7 @@ for name,i in HEAD.items():
         r,g,b=c[...,0],c[...,1],c[...,2]
         skin=(r>200)&(g>140)&(b>95)&(r-b>45)&(r-b<125)&(g-b>12)&(c[...,3]>200)
         l,n=N.label(N.binary_opening(skin,iterations=3)); z=N.sum(skin,l,range(1,n+1)); f=l==np.argmax(z)+1
+        if girl: c=ungu(c,f)
         ys,xs=np.where(f); cells.append((c,xs.min(),xs.max(),ys.min(),ys.max()))
     sc,ax,ay,panjang,lebar=UKUR[name]; 
     K=sc; ax*=2; ay*=2; out=[]                                              # simpan 2x saiz badan supaya tajam
@@ -96,5 +108,7 @@ for name,i in HEAD.items():
         o[...,:3]/=np.maximum(o[...,3:],1)/255; out.append(o)
     H,W=out[0].shape[0],max(o.shape[1] for o in out); s=np.zeros((H,W*4,4))
     for k,o in enumerate(out): s[:o.shape[0],k*W:k*W+o.shape[1]]=o
-    save(s,f'{OUT}/{name}.webp'); meta['head'][name]={'w':W,'h':H,'ax':round(ax*K+M,1),'ay':round(ay*K,1)}
+    if girl: Image.fromarray(s.round().clip(0,255).astype('uint8'),'RGBA').save(f'{SRC}/tudung_{name}.png')   # disambung oleh padankan.py
+    else: save(s,f'{OUT}/{name}.webp')
+    meta['head'][name]={'w':W,'h':H,'ax':round(ax*K+M,1),'ay':round(ay*K,1)}
 open(DATA,'w').write('/* Dijana oleh alat/proses_gambar.py */\nwindow.SPRITE = '+json.dumps({'fw':320,'fh':380,**meta})+';\n')

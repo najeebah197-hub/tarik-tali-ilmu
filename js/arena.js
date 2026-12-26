@@ -17,8 +17,8 @@
     ungu: ['Ungu', 282, .9, 1, '#8a4fa3'], jingga: ['Jingga', 24, 1.15, 1.2, '#dd7a35'], firus: ['Firus', 184, 1, 1, '#2f9aa3']
   };
   const gambar = {}, tukar = {};
-  const muat = Promise.all([...Object.keys(S.body), ...Object.keys(S.head)].map(async n => {
-    const i = new Image(); i.src = `assets/${n}.webp?v=3`; await i.decode(); gambar[n] = i;
+  const muat = Promise.all([...Object.keys(S.body), ...Object.keys(S.head), ...Object.keys(S.kain).map(n => 'kain_' + n), 'tangan'].map(async n => {
+    const i = new Image(); i.src = `assets/${n}.webp?v=4`; await i.decode(); gambar[n] = i;
   }));
 
   // Tukar warna kain sahaja; kulit, kasut, seluar gelap dan garis luar tidak berubah
@@ -46,23 +46,40 @@
     return (tukar[k] = c);
   }
 
-  // Lukis seorang watak; (0,0) ialah titik di lantai di bawah badan, menghadap kanan
-  function lukis(x, p, pose, muka, kepala = 0, geser = 0) {
-    const B = badan(p.baju, p.warna), H = gambar[p.kepala], m = S.head[p.kepala], a = S.body[p.baju][pose].head;
+  // Lukis seorang watak; (0,0) ialah titik di lantai di bawah badan, menghadap kanan.
+  // Kepala berpusing pada pangkal leher, yang terletak tepat di kolar baju bagi setiap pose.
+  function lukis(x, p, pose, muka, tunduk = 0) {
+    const B = badan(p.baju, p.warna), H = gambar[p.kepala], m = S.head[p.kepala], [nx, ny] = m.leher, [lx, ly] = S.body[p.baju][pose].leher;
     const b = () => x.drawImage(B, (pose % 3) * FW * 2, (pose / 3 | 0) * FH * 2, FW * 2, FH * 2, -FW / 2, -FH, FW, FH);
-    const k = () => {
-      x.save(); x.translate(a[0] - FW / 2 + geser, a[1] - FH + (p.baju[0] === 'b' ? 5 : 0)); x.rotate(kepala);   // rapatkan leher ke kolar
-      x.drawImage(H, muka * m.w, 0, m.w, m.h, -m.ax / 2, -m.ay / 2, m.w / 2, m.h / 2); x.restore();
-    };
-    if (p.baju[0] === 'g') { b(); k(); } else { k(); b(); }
+    const h = () => x.drawImage(H, muka * m.w, 0, m.w, m.h, -nx / 2, -ny / 2, m.w / 2, m.h / 2);
+    if (p.baju[0] === 'g') {
+      // badan -> kain tudung (dibentuk ikut bahu) -> muka; muka condong dari garis dagu supaya lipatan kain bersambung
+      const k = S.kain[p.kepala];
+      b(); x.save(); x.translate(lx - FW / 2, ly - FH);
+      x.drawImage(gambar['kain_' + p.kepala], pose * k.w, k.baris[p.baju] * k.h, k.w, k.h - 3, -k.leher[0] / 2, -k.leher[1] / 2, k.w / 2, (k.h - 3) / 2);
+      const dagu = (m.ay - ny) / 2; x.translate(0, dagu); x.transform(1, 0, -tunduk, 1, 0, 0); x.translate(0, -dagu); h(); x.restore();
+    } else {
+      // kepala + leher -> badan (kolar menutup leher) -> kepala tanpa leher (dagu di hadapan bahu)
+      const dagu = ny - 21, putar = () => { x.save(); x.translate(lx - FW / 2, ly - FH); x.rotate(tunduk); };
+      putar(); h(); x.restore(); b();
+      putar(); x.beginPath();
+      [[-9, -260], [m.w + 9, -260], [m.w + 9, dagu + 4], [nx + 22, dagu + 4], [nx - 4, dagu - 9], [nx - 27, dagu - 27], [nx - 42, dagu - 22], [-9, dagu - 22]]
+        .forEach(([a, c], i) => x[i ? 'lineTo' : 'moveTo']((a - nx) / 2, (c - ny) / 2));
+      x.closePath(); x.clip(); h(); x.restore();
+    }
   }
-  const CONDONG = [0, .1, .24, -.1, 0, -.06];
+  // Buku lima dilukis semula di atas tali supaya tali kelihatan digenggam
+  const BARIS = Object.keys(S.tangan);
+  function genggam(x, p, pose) {
+    S.tangan[p.baju][pose].forEach(([hx, hy], j) => x.drawImage(gambar.tangan, (pose * 2 + j) * 104, BARIS.indexOf(p.baju) * 104, 104, 104, hx - FW / 2 - 26, hy - FH - 26, 52, 52));
+  }
+  const TUNDUK = [0, -.03, -.1, .1, 0, .1];            // kepala bagi setiap pose; positif = tunduk ke hadapan
 
   function potret(canvas, p) {
     const w = canvas.clientWidth || 120, hh = canvas.clientHeight || 170, d = Math.min(4, Math.max(2, devicePixelRatio || 1));
     canvas.width = w * d; canvas.height = hh * d;
     const x = canvas.getContext('2d'), s = Math.min(canvas.height / 402, canvas.width / 215); x.imageSmoothingQuality = 'high';
-    x.translate(canvas.width / 2, canvas.height - 5 * s); x.scale(s, s); lukis(x, p, 0, 0);
+    x.translate(canvas.width / 2, canvas.height - 5 * s); x.scale(s, s); lukis(x, p, 0, 0); genggam(x, p, 0);
   }
 
   const LEBAR = 1500, TINGGI = 440, LANTAI = 398, TALI = LANTAI - 200, GARIS = 130;
@@ -102,16 +119,16 @@
       const s = Math.min(W / LEBAR, H / TINGGI);
       x.setTransform(s, 0, 0, s, W / 2, H - TINGGI * s);
       this.garisan(x);
-      const sudah = this.mod === 'tamat' && this.akhir > .35;
-      this.tali(x, t, sudah, tenang);
-      const senarai = [];
-      for (const sisi of ['kiri', 'kanan']) this.pasukan[sisi].forEach((p, i) => senarai.push([sisi, p, i]));
-      senarai.sort((a, b) => b[2] - a[2]);
-      for (const [sisi, p, i] of senarai) this.watak(x, t, sisi, p, i, tenang);
+      const sudah = this.mod === 'tamat' && this.akhir > .35, senarai = [];
+      for (const sisi of ['kiri', 'kanan']) this.pasukan[sisi].forEach((p, i) => senarai.push(this.gerak(t, dt, sisi, p, i, tenang)));
+      const jalur = this.laluan(t, senarai, sudah, tenang);
+      this.tali(x, t, jalur, sudah, tenang);
+      senarai.sort((a, b) => b.i - a.i);
+      for (const w of senarai) this.watak(x, w, sudah ? null : jalur);
       this.asap(x, dt);
-      for (const [sisi, p, i] of senarai) this.nama(x, sisi, p, i);
+      for (const { sisi, p, i } of senarai) this.nama(x, sisi, p, i);
     }
-    letak(sisi, i) { return (sisi === 'kiri' ? -1 : 1) * (200 + i * 150) + this.pos; }
+    letak(sisi, i) { return (sisi === 'kiri' ? -1 : 1) * (190 + i * 162) + this.pos; }
 
     garisan(x) {
       x.lineCap = 'round';
@@ -125,18 +142,37 @@
         x.fillStyle = '#1fa35a'; x.beginPath(); x.moveTo(dx, LANTAI - 118); x.lineTo(dx + 40, LANTAI - 103); x.lineTo(dx, LANTAI - 88); x.closePath(); x.fill();
       }
     }
-    tali(x, t, jatuh, tenang) {
-      const tegang = this.tarik ? 1 : .35, y0 = jatuh ? LANTAI + 6 : TALI, hujung = 690, P = [];
-      for (let i = -hujung; i <= hujung; i += 15) {
-        const e = Math.max(0, Math.abs(i) - 590);
-        const gegar = tenang ? 0 : Math.sin(i * .05 + t * 34) * tegang * 1.5;
-        P.push([i + this.pos, jatuh ? y0 + Math.sin(i * .018) * 9 : Math.min(LANTAI + 8, y0 + gegar + e * e * .021)]);
+    /** Laluan tali: melalui setiap genggaman tangan, kemudian jatuh ke tanah di hujung */
+    laluan(t, senarai, jatuh, tenang) {
+      if (jatuh) { const P = []; for (let i = -690; i <= 690; i += 15) P.push([i + this.pos, LANTAI + 6 + Math.sin(i * .018) * 9]); return P; }
+      const K = [[this.pos, TALI]];
+      for (const w of senarai) if (w.tangan) K.push(...w.tangan);
+      K.sort((a, b) => a[0] - b[0]);
+      for (const a of [-1, 1]) {                         // ekor tali di belakang pemain terakhir
+        const h = a < 0 ? K[0] : K[K.length - 1], ekor = [[h[0] + a * 62, h[1] + 4], [h[0] + a * 100, h[1] + 48], [h[0] + a * 126, LANTAI - 60], [h[0] + a * 150, LANTAI + 6]];
+        a < 0 ? K.unshift(...ekor.reverse()) : K.push(...ekor);
       }
+      const P = [], tegang = this.tarik ? 1 : .35;
+      for (let n = 0; n < K.length - 1; n++) {            // lengkung licin yang tepat melalui setiap titik
+        const b = K[n], c = K[n + 1], a = K[n - 1] || b, d = K[n + 2] || c, L = c[0] - b[0], m = Math.max(2, Math.ceil(L / 9));
+        const s1 = c[0] - a[0] > 1 ? (c[1] - a[1]) / (c[0] - a[0]) : 0, s2 = d[0] - b[0] > 1 ? (d[1] - b[1]) / (d[0] - b[0]) : 0;
+        for (let j = 0; j < m; j++) {
+          const u = j / m, v = u * u, q = v * u, gegar = tenang || L < 70 ? 0 : Math.sin(u * Math.PI) * Math.sin(t * 40 + u * 9) * tegang * 2;
+          P.push([b[0] + L * u, (2 * q - 3 * v + 1) * b[1] + (q - 2 * v + u) * s1 * L + (3 * v - 2 * q) * c[1] + (q - v) * s2 * L + gegar]);
+        }
+      }
+      P.push(K[K.length - 1]); return P;
+    }
+    utas(x, P) {
       const jejak = () => { x.beginPath(); P.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); };
       x.lineJoin = 'round'; x.lineCap = 'round';
       x.strokeStyle = '#3a2a1a'; x.lineWidth = 13; jejak(); x.stroke();
       x.strokeStyle = '#b98b52'; x.lineWidth = 9; jejak(); x.stroke();
       x.strokeStyle = '#8a6232'; x.lineWidth = 9; x.lineCap = 'butt'; x.setLineDash([3, 9]); jejak(); x.stroke(); x.setLineDash([]);
+    }
+    tali(x, t, P, jatuh, tenang) {
+      this.utas(x, P);
+      const y0 = jatuh ? LANTAI + 6 : TALI;
       // Reben di tengah tali
       x.save(); x.translate(this.pos, y0); x.strokeStyle = '#5c0e0e'; x.lineWidth = 2.5; x.fillStyle = '#e02424';
       for (const a of [-.13, .13]) {
@@ -145,7 +181,8 @@
       }
       x.beginPath(); x.roundRect(-10, -11, 20, 22, 7); x.fill(); x.stroke(); x.restore();
     }
-    watak(x, t, sisi, p, i, tenang) {
+    /** Kira pose, kecondongan dan kedudukan tangan seorang pemain */
+    gerak(t, dt, sisi, p, i, tenang) {
       const fasa = i * 1.7 + (sisi === 'kiri' ? 0 : .9), arah = sisi === 'kiri' ? 1 : -1;
       let pose = 0, muka = 0, condong = 0, regang = 1, lompat = 0, geserX = 0, kepala = 0;
       const nafas = tenang ? 0 : Math.sin(t * 2.4 + fasa);
@@ -159,15 +196,15 @@
           muka = 1;
           if (aku) {
             // tunduk sedikit untuk ambil tenaga -> hela ke belakang -> kembali
-            if (u < .13) { condong += .05 * licin(had(u / .13, 0, 1)); regang -= .025 * had(u / .13, 0, 1); }
+            if (u < .13) { condong -= .05 * licin(had(u / .13, 0, 1)); regang -= .025 * had(u / .13, 0, 1); }
             else if (u < .92) {
               pose = 2; const a = had((u - .13) / .22, 0, 1), b = had((u - .7) / .22, 0, 1);
-              condong -= .07 * (Math.sin(a * Math.PI) * .7 + licin(a) * (1 - licin(b)));
+              condong += .06 * (Math.sin(a * Math.PI) * .7 + licin(a) * (1 - licin(b)));
               if (!tenang) geserX = Math.sin(t * 46 + fasa) * 1.1 * (1 - b);
               if (u > .15 && u - .017 <= .15) this.tiup(this.letak(sisi, i) - arah * 40, arah);
             }
           } else if (u > .1 && u < .8) {
-            pose = 3; const a = had((u - .1) / .7, 0, 1); condong += Math.sin(a * Math.PI) * .07;
+            const a = had((u - .1) / .7, 0, 1); condong -= Math.sin(a * Math.PI) * .2; kepala -= Math.sin(a * Math.PI) * .06;   // terseret ke hadapan, tangan masih menggenggam
             if (!tenang) lompat = Math.abs(Math.sin(a * Math.PI * 3)) * 5;
             if (u - .017 <= .1) this.tiup(this.letak(sisi, i) + arah * 60, -arah);
           }
@@ -180,25 +217,42 @@
           muka = 2;
           const k = ((u - .25) * 1.45 + i * .12) % 1;
           if (tenang) pose = 4;
-          else if (k < .74) { pose = 4; const v = k / .74; lompat = Math.sin(v * Math.PI) * 58; condong = Math.sin(v * Math.PI * 2) * .03; }
+          else if (k < .74) { pose = 4; const v = k / .74; lompat = Math.sin(v * Math.PI) * 33; condong = Math.sin(v * Math.PI * 2) * .03; }
           else { pose = 0; const v = (k - .74) / .26; regang = 1 - Math.sin(v * Math.PI) * .07; }
         } else { pose = 5; muka = 3; const v = had((u - .25) / .3, 0, 1); regang = 1 - Math.sin(v * Math.PI) * .09 + nafas * .008; kepala = tenang ? 0 : Math.sin(t * 1.3 + fasa) * .05; }
       }
-      // Sambungan lembut antara pose supaya tidak "terlompat"
-      const st = p._a ||= { condong: 0, kepala: 0, lompat: 0, pose, muka };
-      if (st.pose !== pose) { st.dulu = st.pose; st.mukaDulu = st.muka; st.sejak = t; st.condong += (pose === 2 ? .09 : pose === 3 ? -.08 : 0); st.pose = pose; }
-      st.muka = muka;
-      st.condong += (condong - st.condong) * .3; st.kepala += (kepala - CONDONG[pose] * 1 - st.kepala) * .28; st.lompat += (lompat - st.lompat) * .6;
+      // Pertukaran pose: badan baharu bermula dengan leher di tempat pose lama, kemudian bergerak licin ke bentuk asalnya
+      const st = p._a ||= { condong: 0, kepala: 0, lompat: 0, regang: 1, pose };
+      if (st.pose !== pose) {
+        const titik = n => { const [a, b] = S.body[p.baju][n].leher; return [a - FW / 2, b - FH]; }, [ax, ay] = titik(st.pose), [bx, by] = titik(pose);
+        if (!tenang) {
+          const r = had(st.regang * ay / by, .8, 1.22);
+          st.condong = had((ax + st.condong * ay * st.regang - bx) / (by * r), condong - .32, condong + .32); st.regang = r;
+        }
+        st.pose = pose;
+      }
+      const ikut = (n, sasar, laju) => { st[n] += (sasar - st[n]) * (1 - Math.exp(-dt * laju)); };
+      ikut('condong', condong, 15); ikut('regang', regang, 17); ikut('kepala', kepala + TUNDUK[pose] + condong * .5, 13); ikut('lompat', lompat, 45);
 
-      const px = this.letak(sisi, i);
-      x.fillStyle = 'rgba(20,30,20,.2)'; x.beginPath(); x.ellipse(px, LANTAI + 1, 92 - st.lompat * .5, 11 - st.lompat * .06, 0, 0, 7); x.fill();
-      x.save(); x.translate(px + geserX, LANTAI - st.lompat); x.scale(arah, 1);
-      x.transform(1, 0, st.condong, 1, 0, 0); x.scale(1 + (1 - regang) * .6, regang);
-      lukis(x, p, pose, muka, st.kepala, 0);
-      // Pose lama dipudarkan sekejap supaya pertukaran tidak menyentak
-      const pudar = tenang ? 0 : 1 - (t - (st.sejak ?? -1)) / .11;
-      if (pudar > 0) { x.globalAlpha = pudar; lukis(x, p, st.dulu, st.mukaDulu ?? muka, st.kepala, 0); }
-      x.restore();
+      const px = this.letak(sisi, i), w = { sisi, p, i, px, geserX, arah, pose, muka, condong: st.condong, regang: st.regang, lompat: st.lompat, kepala: st.kepala };
+      const lebar = 1 + (1 - w.regang) * .5;
+      if (S.tangan[p.baju][pose]) w.tangan = S.tangan[p.baju][pose].map(([hx, hy]) => {
+        const b = (hy - FH) * w.regang; return [px + geserX + arah * ((hx - FW / 2) * lebar + w.condong * b), LANTAI - w.lompat + b];
+      });
+      return w;
+    }
+    watak(x, w, jalur) {
+      const { p, px, arah } = w, bentuk = () => {
+        x.translate(px + w.geserX, LANTAI - w.lompat); x.scale(arah, 1); x.transform(1, 0, w.condong, 1, 0, 0); x.scale(1 + (1 - w.regang) * .5, w.regang);
+      };
+      x.fillStyle = 'rgba(20,30,20,.2)'; x.beginPath(); x.ellipse(px, LANTAI + 1, 92 - w.lompat * .5, 11 - w.lompat * .06, 0, 0, 7); x.fill();
+      x.save(); bentuk(); lukis(x, p, w.pose, w.muka, w.kepala); x.restore();
+      if (!w.tangan) return;
+      if (jalur) {                                       // tali di hadapan badan, antara dua genggaman
+        const [a, b] = w.tangan[0][0] < w.tangan[1][0] ? w.tangan : [w.tangan[1], w.tangan[0]];
+        x.save(); x.beginPath(); x.rect(a[0], 0, b[0] - a[0], LANTAI); x.clip(); this.utas(x, jalur); x.restore();
+      }
+      x.save(); bentuk(); genggam(x, p, w.pose); x.restore();
     }
     nama(x, sisi, p, i) {
       if (!p.nama) return;
