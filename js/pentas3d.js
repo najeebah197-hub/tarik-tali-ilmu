@@ -1,8 +1,8 @@
 /* Pentas 3D (Three.js + aset Blender). Watak kartun dan tali tetap dilukis oleh arena.js; pentas ini memberi dunia, cahaya, bayang dan pantulan.
    1 unit dunia = 100 unit arena. Satah watak ialah z = 0 dan sentiasa sepadan tepat dengan kanvas 2D, walaupun mata kamera bergerak. */
-import * as T from '../vendor/three.tarik.min.js?v=9';
+import * as T from '../vendor/three.tarik.min.js?v=10';
 
-const D = 14, DEKAT = .5, JAUH = 170, AIR = -.16, ASET = 'assets/3d/', V = '?v=9';
+const D = 14, DEKAT = .5, JAUH = 170, AIR = -.16, ASET = 'assets/3d/', V = '?v=10';
 export const TAHAP = {
   1: { px: .75, msaa: 0, bayang: 1024, rumput: 3500, udara: 0, pantul: 256, ssr: 0, zarah: 60 },
   2: { px: 1, msaa: 2, bayang: 1024, rumput: 9000, udara: 10, pantul: 512, ssr: 18, zarah: 130 },
@@ -192,11 +192,11 @@ export async function buat(kanvas, tahapMula, gagal) {
         float f0=fract(uMasa*.11), f1=fract(uMasa*.11+.5), w=abs(1.-2.*f0);
         vec2 n=mix(riak(uv-al*f0*.6),riak(uv+.37-al*f1*.6),w)+.5*mix(riak(uv*2.7-al*f0*1.3),riak(uv*2.7+.61-al*f1*1.3),w);
         vec3 N=normalize(vec3(n.x*.12,1.,n.y*.16)), Vv=normalize(uMata-vW); float jauh=length(uMata-vW);
-        vec2 s=vP.xy/vP.w*.5+.5; s.y=1.-s.y; vec3 pantul=texture2D(tCermin,clamp(s+n*vec2(.014,.03),.002,.998)).rgb;
+        vec2 s=vP.xy/vP.w*.5+.5; s.y=1.-s.y; vec3 pantul=min(texture2D(tCermin,clamp(s+n*vec2(.014,.03),.002,.998)).rgb,vec3(1.05));
         float fr=.03+.97*pow(1.-max(dot(N,Vv),0.),4.);                                                      // Fresnel
         vec3 dasar=mix(vec3(.05,.23,.25),vec3(.12,.36,.33),fbm(vW.xz*.4))*mix(1.,.16,uGelap);
         vec3 c=mix(dasar,pantul,clamp(fr*1.15+.12,0.,.94));
-        c+=uCahaya*pow(max(dot(N,normalize(Vv+uCakera)),0.),260.)*mix(1.3,.5,uGelap);                                       // kilauan
+        vec3 Nk=normalize(vec3(n.x*.3,1.,n.y*.34)); c+=min(uCahaya*pow(max(dot(Nk,normalize(Vv+uCakera)),0.),700.)*.5,vec3(1.3))*mix(1.,.6,uGelap);                                       // kilauan
         float buih=smoothstep(.62,.8,fbm(vW.xz*vec2(1.2,2.6)-al*uMasa*.35)+.32*smoothstep(-10.6,-8.6,vW.z)); c+=buih*.22*mix(1.,.3,uGelap);
         float k=1.-exp(-uKabus*uKabus*jauh*jauh); gl_FragColor=vec4(mix(c,uUfuk,k),1.); }` });
   const air = new T.Mesh(new T.PlaneGeometry(130, 24).rotateX(-Math.PI / 2), matAir); air.position.set(0, AIR, -19.5); lukisan.add(air);
@@ -204,7 +204,7 @@ export async function buat(kanvas, tahapMula, gagal) {
   // ---------- Kabut berlapis ----------
   const matKabut = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, uniforms: { ...U, uPekat: { value: .5 } },
     vertexShader: 'varying vec2 vU; varying float vZ; void main(){ vU=uv; vec4 w=modelMatrix*vec4(position,1.); vZ=w.z; gl_Position=projectionMatrix*viewMatrix*w; }',
-    fragmentShader: HINGAR + `uniform float uMasa,uPekat; uniform vec3 uUfuk,uHangat; varying vec2 vU; varying float vZ; void main(){ float n=fbm(vec2(vU.x*9.+uMasa*.02+vZ,vU.y*1.8-uMasa*.012)); float a=smoothstep(.3,.75,n)*smoothstep(0.,.18,vU.y)*pow(1.-vU.y,1.6)*uPekat; gl_FragColor=vec4(mix(uUfuk,uHangat,.18)*1.02,a); }` });
+    fragmentShader: HINGAR + `uniform float uMasa,uPekat; uniform vec3 uUfuk,uHangat; varying vec2 vU; varying float vZ; void main(){ float n=fbm(vec2(vU.x*9.+uMasa*.02+vZ,vU.y*1.8-uMasa*.012)); float a=smoothstep(.3,.75,n)*smoothstep(0.,.18,vU.y)*pow(max(1.-vU.y,0.),1.6)*uPekat; gl_FragColor=vec4(mix(uUfuk,uHangat,.18)*1.02,a); }` });
   const kabut = [[-9.6, 1.5], [-17, 2.2], [-25.5, 3.4], [-40, 6.5]].map(([z, t]) => { const m = new T.Mesh(new T.PlaneGeometry(130, t), matKabut); m.position.set(0, AIR + t / 2, z); m.renderOrder = 5; lukisan.add(m); return m; });
 
   // ---------- Zarah: debunga, daun gugur, kelip-kelip, debu kaki ----------
@@ -249,14 +249,14 @@ export async function buat(kanvas, tahapMula, gagal) {
       vec2 e=(uSuriaUv-vUv)*vec2((uTingkap.z-uTingkap.x)/(uTingkap.w-uTingkap.y),1.); jej=jej/13.*exp(-dot(e,e)*1.5);
       gl_FragColor=vec4(c+uHangat*jej*mix(.2,.12,uGelap),1.); }`,
     { ...U, tDalam: { value: null }, tBayang: { value: null }, uMatBayang: { value: new T.Matrix4() }, uTitik: { value: LAMPU }, uSuriaUv: { value: new T.Vector2() } }, { defines: { LANGKAH: 10 } });
-  const mTurun = laluan('varying vec2 vUv; uniform sampler2D t; uniform vec2 uPx; uniform float uAwal; void main(){ vec3 c=vec3(0.); for(int i=0;i<4;i++){ vec2 o=vec2(i%2==0?-1.:1.,i<2?-1.:1.); vec3 q=min(texture2D(t,vUv+o*uPx).rgb,vec3(12.)); if(uAwal>.5){ float l=max(q.r,max(q.g,q.b)); q*=smoothstep(1.15,2.4,l); q/=1.+l*.15; } c+=q; } gl_FragColor=vec4(c*.25,1.); }', { t: { value: null }, uPx: { value: new T.Vector2() }, uAwal: { value: 0 } });
+  const mTurun = laluan('varying vec2 vUv; uniform sampler2D t; uniform vec2 uPx; uniform float uAwal; void main(){ vec3 c=vec3(0.); for(int i=0;i<4;i++){ vec2 o=vec2(i%2==0?-1.:1.,i<2?-1.:1.); vec3 q=min(texture2D(t,vUv+o*uPx).rgb,vec3(12.)); if(!(q.r>=0.&&q.g>=0.&&q.b>=0.)) q=vec3(0.); if(uAwal>.5){ float l=max(q.r,max(q.g,q.b)); q*=smoothstep(1.15,2.4,l); q/=1.+l*.15; } c+=q; } gl_FragColor=vec4(c*.25,1.); }', { t: { value: null }, uPx: { value: new T.Vector2() }, uAwal: { value: 0 } });
   const mNaik = laluan('varying vec2 vUv; uniform sampler2D t; uniform vec2 uPx; void main(){ vec3 c=texture2D(t,vUv).rgb*4.; for(int i=0;i<4;i++){ vec2 o=vec2(i==0?1.:i==1?-1.:0.,i==2?1.:i==3?-1.:0.)*uPx; c+=texture2D(t,vUv+o).rgb*2.; vec2 q=vec2(i%2==0?-1.:1.,i<2?-1.:1.)*uPx; c+=texture2D(t,vUv+q).rgb; } gl_FragColor=vec4(c/16.*.8,1.); }', { t: { value: null }, uPx: { value: new T.Vector2() } }, { transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor });
   const mAkhir = laluan(`varying vec2 vUv; ${HINGAR}${DUNIA}${LANGIT}
     uniform sampler2D tWarna,tUdara,tSinar,tWatak; uniform vec3 uCahaya; uniform float uDedah; uniform vec2 uPx,uSuriaUv;
     vec3 ACES(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
     vec3 srgb(vec3 c){ return mix(c*12.92,1.055*pow(max(c,vec3(.0001)),vec3(1./2.4))-.055,step(.0031308,c)); }
     // Pantulan ruang skrin pada lopak: sinar pantulan dijejak dalam penimbal kedalaman
-    vec3 ssr(vec3 p,vec3 d,out float ada){ vec3 n=normalize(vec3((fbm(p.xz*6.+uMasa*.25)-.5)*.05,1.,(fbm(p.xz*6.+9.-uMasa*.2)-.5)*.07)), r=reflect(normalize(d),n); float t=.05, l=.1; ada=0.; vec3 q=vec3(0.);
+    vec3 ssr(vec3 p,vec3 d,out float ada){ vec3 n=normalize(vec3((fbm(p.xz*2.2+uMasa*.12)-.5)*.03,1.,(fbm(p.xz*2.2+9.-uMasa*.1)-.5)*.03)), r=reflect(normalize(d),n); float t=.05, l=.1; ada=0.; vec3 q=vec3(0.);
       for(int i=0;i<SSR;i++){ t+=l; l*=1.23; q=kepadaUv(p+r*t); if(any(lessThan(q.xy,vec2(0.)))||any(greaterThan(q.xy,vec2(1.)))) break; float z=jarak(q.xy); if(z<q.z-.02&&q.z-z<l*1.6+.3){ ada=1.; break; } }
       vec2 tepi=smoothstep(vec2(0.),vec2(.08),q.xy)*smoothstep(vec2(1.),vec2(.92),q.xy); vec3 lt=langit(r,0.); if(ada>.5){ float k=tepi.x*tepi.y; return mix(lt,texture2D(tWarna,clamp(q.xy,0.,1.)).rgb,k); } return lt; }
     void main(){

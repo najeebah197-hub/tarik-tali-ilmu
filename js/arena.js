@@ -20,12 +20,12 @@
     pudina: ['Hijau pudina pastel', 0, 0, 0, '#b5e3c8'], langit: ['Biru langit pastel', 0, 0, 0, '#b3d9f2'], lavender: ['Lavender pastel', 0, 0, 0, '#d3c3ee']
   };
   const BOLEH_WARNA = { cap: 'biru', bawal: 'ungu', sarung: 'ungu', khimar: 'ungu' };      // penutup kepala yang boleh ditukar warna + warna asal
-  const warnaKepala = p => WARNA[p.warnaKepala] ? p.warnaKepala : BOLEH_WARNA[p.kepala];
+  const warnaKepala = p => !BOLEH_WARNA[p.kepala] ? undefined : WARNA[p.warnaKepala] ? p.warnaKepala : BOLEH_WARNA[p.kepala];
   const rgb = w => [1, 3, 5].map(i => parseInt(WARNA[w][4].slice(i, i + 2), 16));
   const TERANG = { b_melayu: .77, b_kurta: .72, b_sukan: .77, g_sukan: .75, g_jubah: .6, g_kurung: .54 };   // kecerahan kain asal
   const gambar = {}, tukar = {};
   const muat = Promise.all([...Object.keys(S.body), ...Object.keys(S.head), ...Object.keys(S.kain).map(n => 'kain_' + n), 'tangan'].map(async n => {
-    const i = new Image(); i.src = `assets/${n}.webp?v=9`; await i.decode(); gambar[n] = i;
+    const i = new Image(); i.src = `assets/${n}.webp?v=10`; await i.decode(); gambar[n] = i;
   }));
 
   function cache(k, bina) {
@@ -123,7 +123,7 @@
     x.translate(canvas.width / 2, canvas.height - 5 * s); x.scale(s, s); lukis(x, p, 0, 0); genggam(x, p, 0);
   }
 
-  const LEBAR = 1500, TINGGI = 440, LANTAI = 398, TALI = LANTAI - 200, GARIS = 130;
+  const LEBAR = 1550, TINGGI = 440, LANTAI = 398, TALI = LANTAI - 200, GARIS = 130;
   const KEADAAN = new WeakMap();                     // keadaan animasi setiap pemain; tidak pernah disimpan bersama tetapan
   const perlahan = matchMedia('(prefers-reduced-motion: reduce)');
   const licin = t => t * t * (3 - 2 * t), had = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -162,7 +162,7 @@
       try {
         if (!this.asal3) {
           const k = document.createElement('canvas'); k.id = 'pentas'; k.setAttribute('aria-hidden', 'true'); this.c.before(k); this.k2 = document.createElement('canvas');
-          this.asal3 = import('./pentas3d.js?v=9').then(m => m.buat(k, tahap, () => { this.asal3 = null; k.remove(); this.tutup3(); })).catch(e => { this.asal3 = null; k.remove(); throw e; });
+          this.asal3 = import('./pentas3d.js?v=10').then(m => m.buat(k, tahap, () => { this.asal3 = null; k.remove(); this.tutup3(); })).catch(e => { this.asal3 = null; k.remove(); throw e; });
         }
         const p = await this.asal3; if (giliran !== this.giliran3) return;
         if (p.tahap !== tahap) p.setTahap(tahap); p.suasana(!!this.gelap); this.p3 = p; this.c.parentNode.classList.add('tiga-d'); this.saiz();
@@ -213,7 +213,7 @@
       } else this.asap(x, dt);
       for (const { sisi, p, i } of senarai) this.nama(x, sisi, p, i);
     }
-    letak(sisi, i) { return (sisi === 'kiri' ? -1 : 1) * (190 + i * 162) + this.pos; }
+    letak(sisi, i) { return (sisi === 'kiri' ? -1 : 1) * (188 + i * 178) + this.pos; }
 
     garisan(x) {
       x.lineCap = 'round';
@@ -231,8 +231,9 @@
     laluan(t, senarai, jatuh, tenang) {
       if (jatuh) { const P = []; for (let i = -690; i <= 690; i += 15) P.push([i + this.pos, LANTAI + 6 + Math.sin(i * .018) * 9]); return P; }
       const K = [[this.pos, TALI]];
-      for (const w of senarai) if (w.tangan) K.push(...w.tangan);
+      for (const w of senarai) if (w.tangan) K.push(...w.tangan, ...w.pinggang);
       K.sort((a, b) => a[0] - b[0]);
+      for (let n = K.length - 1; n > 0; n--) if (K[n][0] - K[n - 1][0] < 6) K.splice(n, 1);      // elak lekuk tajam apabila dua titik terlalu rapat
       for (const a of [-1, 1]) {                         // ekor tali di belakang pemain terakhir
         const h = a < 0 ? K[0] : K[K.length - 1], ekor = [[h[0] + a * 62, h[1] + 4], [h[0] + a * 100, h[1] + 48], [h[0] + a * 126, LANTAI - 60], [h[0] + a * 150, LANTAI + 6]];
         a < 0 ? K.unshift(...ekor.reverse()) : K.push(...ekor);
@@ -248,12 +249,21 @@
       }
       P.push(K[K.length - 1]); return P;
     }
+    /** Tali berpintal: garis luar, badan tali, lilitan serong dan kilauan atas */
     utas(x, P) {
-      const jejak = () => { x.beginPath(); P.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); };
+      const jejak = dy => { x.beginPath(); P.forEach(([a, b], i) => i ? x.lineTo(a, b + dy) : x.moveTo(a, b + dy)); };
       x.lineJoin = 'round'; x.lineCap = 'round';
-      x.strokeStyle = '#3a2a1a'; x.lineWidth = 13; jejak(); x.stroke();
-      x.strokeStyle = '#b98b52'; x.lineWidth = 9; jejak(); x.stroke();
-      x.strokeStyle = '#8a6232'; x.lineWidth = 9; x.lineCap = 'butt'; x.setLineDash([3, 9]); jejak(); x.stroke(); x.setLineDash([]);
+      x.strokeStyle = '#3a2614'; x.lineWidth = 16; jejak(0); x.stroke();
+      x.strokeStyle = '#a87842'; x.lineWidth = 12; jejak(0); x.stroke();
+      x.strokeStyle = '#cfa066'; x.lineWidth = 5.5; jejak(-2); x.stroke();
+      x.strokeStyle = '#6b4622'; x.lineWidth = 2.1; x.beginPath();
+      let baki = 0;
+      for (let i = 1; i < P.length; i++) {
+        const [a, b] = P[i - 1], dx = P[i][0] - a, dy = P[i][1] - b, L = Math.hypot(dx, dy) || 1, u = dx / L, v = dy / L;
+        for (; baki < L; baki += 9) { const cx = a + u * baki, cy = b + v * baki; x.moveTo(cx - u * 4.5 - v * 5.6, cy - v * 4.5 + u * 5.6); x.quadraticCurveTo(cx - u * .5, cy - v * .5, cx + u * 4.5 + v * 5.6, cy + v * 4.5 - u * 5.6); }
+        baki -= L;
+      }
+      x.stroke();
     }
     tali(x, t, P, jatuh, tenang) {
       this.utas(x, P);
@@ -321,9 +331,14 @@
 
       const px = this.letak(sisi, i), w = { sisi, p, i, px, geserX, arah, pose, muka, condong: st.condong, regang: st.regang, lompat: st.lompat, kepala: st.kepala };
       const lebar = 1 + (1 - w.regang) * .5;
-      if (S.tangan[p.baju][pose]) w.tangan = S.tangan[p.baju][pose].map(([hx, hy]) => {
-        const b = (hy - FH) * w.regang; return [px + geserX + arah * ((hx - FW / 2) * lebar + w.condong * b), LANTAI - w.lompat + b];
-      });
+      const dunia = ([hx, hy]) => { const b = (hy - FH) * w.regang; return [px + geserX + arah * ((hx - FW / 2) * lebar + w.condong * b), LANTAI - w.lompat + b]; };
+      const T2 = S.tangan[p.baju][pose];
+      if (T2) {
+        w.tangan = T2.map(dunia); const [hx, hy] = T2[0];
+        // Tali dikepit: dari genggaman belakang turun ke bawah lengan, rapat di pinggang, keluar di belakang badan
+        w.pinggang = pose ? [[hx - 32, hy + 9], [hx - 62, hy + 13], [hx - 94, hy + 9]].map(dunia) : [];
+        w.lengan = pose ? [[hx - 74, hy + 8], [hx - 14, hy + 7], [hx - 8, hy - 14]].map(dunia) : null;
+      }
       return w;
     }
     watak(x, w, jalur) {
@@ -333,9 +348,12 @@
       if (!this.p3) { x.fillStyle = 'rgba(20,30,20,.2)'; x.beginPath(); x.ellipse(px, LANTAI + 1, 92 - w.lompat * .5, 11 - w.lompat * .06, 0, 0, 7); x.fill(); }
       x.save(); bentuk(); lukis(x, p, w.pose, w.muka, w.kepala); x.restore();
       if (!w.tangan) return;
-      if (jalur) {                                       // tali di hadapan badan, antara dua genggaman
-        const [a, b] = w.tangan[0][0] < w.tangan[1][0] ? w.tangan : [w.tangan[1], w.tangan[0]];
-        x.save(); x.beginPath(); x.rect(a[0], 0, b[0] - a[0], LANTAI); x.clip(); this.utas(x, jalur); x.restore();
+      if (jalur) {                                       // tali di hadapan badan: bawah lengan, pinggang dan antara dua genggaman
+        const [dekat, jauh] = w.tangan, tepi = w.pinggang.length ? w.pinggang[2][0] : dekat[0], bawah = LANTAI + 20;
+        x.save(); x.beginPath();
+        if (w.lengan) { x.moveTo(tepi, w.lengan[0][1]); w.lengan.forEach(q => x.lineTo(...q)); x.lineTo(w.lengan[2][0], 0); } else x.moveTo(tepi, 0);
+        x.lineTo(jauh[0], 0); x.lineTo(jauh[0], bawah); x.lineTo(tepi, bawah); x.closePath(); x.clip();
+        this.utas(x, jalur); x.restore();
       }
       x.save(); bentuk(); genggam(x, p, w.pose); x.restore();
     }

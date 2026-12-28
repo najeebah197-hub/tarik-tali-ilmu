@@ -2,18 +2,33 @@
 (() => {
   const { h, teks, arah, baca, simpan, uid } = TT, { tr } = Bahasa, { GAYA, WARNA, BOLEH_WARNA, warnaKepala, muat, potret, Arena } = Watak;
   const $ = id => document.getElementById(id), SISI = ['kiri', 'kanan'];
-  const jantina = { kiri: 'lelaki', kanan: 'perempuan' };
+  const JANTINA = { lelaki: 'Lelaki', perempuan: 'Perempuan' };
+  // Pakaian mula bagi setiap jenis watak; warna mengikut sisi supaya dua pasukan sejenis masih mudah dibezakan
+  const pakaian = (jenis, s) => (jenis === 'lelaki' ? [['kopiah', 'b_melayu'], ['songkok', 'b_kurta'], ['cap', 'b_sukan']] : [['bawal', 'g_kurung'], ['sarung', 'g_sukan'], ['khimar', 'g_jubah']])
+    .map(([kepala, baju]) => ({ nama: '', kepala, baju, warna: s === 'kiri' ? 'biru' : 'maroon', warnaKepala: jenis === 'perempuan' ? 'ungu' : s === 'kiri' ? 'biru' : 'maroon' }));
   const asal = () => ({
     setId: '', kelas: '', malam: false, bunyi: true, grafik: 'auto',
-    kiri: { nama: 'BANIN', pemain: [['kopiah', 'b_melayu'], ['songkok', 'b_kurta'], ['cap', 'b_sukan']].map(([kepala, baju]) => ({ nama: '', kepala, baju, warna: 'biru' })) },
-    kanan: { nama: 'BANAT', pemain: [['bawal', 'g_kurung'], ['sarung', 'g_sukan'], ['khimar', 'g_jubah']].map(([kepala, baju]) => ({ nama: '', kepala, baju, warna: 'maroon' })) }
+    kiri: { nama: 'BANIN', jantina: 'lelaki', pemain: pakaian('lelaki', 'kiri') },
+    kanan: { nama: 'BANAT', jantina: 'perempuan', pemain: pakaian('perempuan', 'kanan') }
   });
   const T = { ...asal(), ...baca('tt-tetapan', {}) };
   // Tetapan daripada versi lama mungkin mengandungi data yang tidak lagi digunakan; ambil medan yang dikenali sahaja
+  const kemas = (L, jenis, s) => pakaian(jenis, s).map((d, i) => {
+    const p = L?.[i] || d, g = GAYA[jenis], ada = (k, v, lain) => g[k].some(x => x[0] === v) ? v : lain;
+    return { nama: String(p.nama || ''), kepala: ada('kepala', p.kepala, d.kepala), baju: ada('baju', p.baju, d.baju), warna: WARNA[p.warna] ? p.warna : d.warna, warnaKepala: WARNA[p.warnaKepala] ? p.warnaKepala : d.warnaKepala };
+  });
   for (const s of SISI) {
-    const a = asal()[s], t = T[s] || a, g = GAYA[jantina[s]], ada = (jenis, v, lain) => g[jenis].some(x => x[0] === v) ? v : lain;
-    T[s] = { nama: String(t.nama ?? a.nama), pemain: a.pemain.map((d, i) => { const p = t.pemain?.[i] || d; return {
-      nama: String(p.nama || ''), kepala: ada('kepala', p.kepala, d.kepala), baju: ada('baju', p.baju, d.baju), warna: WARNA[p.warna] ? p.warna : d.warna, warnaKepala: WARNA[p.warnaKepala] ? p.warnaKepala : (s === 'kiri' ? 'biru' : 'ungu') }; }) };
+    const a = asal()[s], t = T[s] || a, jenis = JANTINA[t.jantina] ? t.jantina : a.jantina, lain = jenis === 'lelaki' ? 'perempuan' : 'lelaki';
+    T[s] = { nama: String(t.nama ?? a.nama), jantina: jenis, pemain: kemas(t.pemain, jenis, s), simpanan: kemas(t.simpanan, lain, s) };   // simpanan = pakaian jenis yang satu lagi
+  }
+  /** Tukar seluruh pasukan kepada lelaki atau perempuan; satu pasukan tidak boleh bercampur */
+  function tukarJantina(s, jenis) {
+    const t = T[s]; if (t.jantina === jenis) return;
+    t.pemain.forEach((p, i) => { t.simpanan[i].nama = p.nama; }); [t.pemain, t.simpanan] = [t.simpanan, t.pemain]; t.jantina = jenis;
+    // Nama asal mengikut jenis watak; nama yang ditaip guru tidak diubah
+    const sama = T.kiri.jantina === T.kanan.jantina;
+    SISI.forEach((q, i) => { if (!T[q].nama || /^(BANIN|BANAT)( [12])?$/.test(T[q].nama)) T[q].nama = (T[q].jantina === 'lelaki' ? 'BANIN' : 'BANAT') + (sama ? ' ' + (i + 1) : ''); });
+    ingat(); binaMula(); document.querySelector(`.pasukan.${s} [aria-pressed=true]`).focus();
   }
   const ingat = () => simpan('tt-tetapan', T);
   const sah = s => s && s.id && Array.isArray(s.soalan) && s.soalan.length;
@@ -37,13 +52,13 @@
 
   // ---------- Skrin mula ----------
   function kadPemain(sisi, i) {
-    const p = T[sisi].pemain[i], g = GAYA[jantina[sisi]], kanvas = h('canvas', { role: 'img' });
+    const p = T[sisi].pemain[i], jenisW = T[sisi].jantina, g = GAYA[jenisW], kanvas = h('canvas', { role: 'img' });
     const segar = () => { kanvas.setAttribute('aria-label', `${nama('kepala')}, ${nama('baju')}, ${tr(WARNA[p.warna][0])}`); muat.then(() => potret(kanvas, p)); ingat(); arena.set(T.kiri.pemain, T.kanan.pemain); };
     const nama = jenis => tr((g[jenis].find(x => x[0] === p[jenis]) || g[jenis][0])[1]);
     const putar = jenis => {
       const label = h('span', { textContent: nama(jenis) });
       const ubah = n => () => { const s = g[jenis], k = s.findIndex(x => x[0] === p[jenis]); p[jenis] = s[(k + n + s.length) % s.length][0]; label.textContent = nama(jenis); if (jenis === 'kepala') bahagian(BOLEH_WARNA[p.kepala] ? 'kepala' : 'baju'); segar(); };
-      const apa = tr(jenis === 'baju' ? 'Baju' : sisi === 'kiri' ? 'Penutup kepala' : 'Tudung');
+      const apa = tr(jenis === 'baju' ? 'Baju' : jenisW === 'lelaki' ? 'Penutup kepala' : 'Tudung');
       return h('div', { className: 'putar' }, h('button', { type: 'button', textContent: '‹', 'aria-label': `${tr('Sebelum')}: ${apa}`, onclick: ubah(-1) }), label, h('button', { type: 'button', textContent: '›', 'aria-label': `${tr('Seterusnya')}: ${apa}`, onclick: ubah(1) }));
     };
     const warna = h('div', { className: 'warna' }, Object.entries(WARNA).map(([k, w]) => {
@@ -54,12 +69,12 @@
     let mana = 'baju';
     const tab = ['kepala', 'baju'].map(m => h('button', { type: 'button', onclick: () => bahagian(m) })), suis = h('div', { className: 'suis', role: 'group', 'aria-label': tr('Bahagian yang diwarnakan') }, tab);
     const tanda = () => {
-      const kini = mana === 'kepala' ? warnaKepala(p) : p.warna, apa = tr(mana === 'baju' ? 'Warna baju' : sisi === 'kiri' ? 'Warna cap' : 'Warna tudung');
+      const kini = mana === 'kepala' ? warnaKepala(p) : p.warna, apa = tr(mana === 'baju' ? 'Warna baju' : jenisW === 'lelaki' ? 'Warna cap' : 'Warna tudung');
       [...warna.children].forEach(b => { b.setAttribute('aria-pressed', String(b._w === kini)); b.setAttribute('aria-label', `${apa}: ${tr(WARNA[b._w][0])}`); });
     };
     function bahagian(m) {
       mana = m; const boleh = !!BOLEH_WARNA[p.kepala];
-      tab[0].textContent = sisi === 'kiri' ? tr('Warna cap') : tr('Warna tudung'); tab[1].textContent = tr('Warna baju'); tab[0].hidden = !boleh;
+      tab[0].textContent = jenisW === 'lelaki' ? tr('Warna cap') : tr('Warna tudung'); tab[1].textContent = tr('Warna baju'); tab[0].hidden = !boleh;
       tab.forEach((b, i) => b.setAttribute('aria-pressed', String((i ? 'baju' : 'kepala') === mana))); tanda();
     }
     bahagian(BOLEH_WARNA[p.kepala] ? 'kepala' : 'baju');
@@ -71,6 +86,7 @@
   }
   function binaMula() {
     $('pasukan').replaceChildren(...SISI.map(s => h('div', { className: 'pasukan ' + s },
+      h('div', { className: 'suis jenis', role: 'group', 'aria-label': tr('Watak') }, Object.entries(JANTINA).map(([k, n]) => h('button', { type: 'button', textContent: tr(n), 'aria-pressed': String(T[s].jantina === k), onclick: () => tukarJantina(s, k) }))),
       h('label', { className: 'medan' }, tr('Nama pasukan'), h('input', { value: T[s].nama, maxLength: 30, dir: 'auto', autocomplete: 'off', oninput: e => { T[s].nama = e.target.value.trim(); ingat(); } })),
       h('div', { className: 'pemain3' }, [0, 1, 2].map(i => kadPemain(s, i))))));
     $('f-kelas').value = T.kelas; isiSet();
@@ -82,7 +98,7 @@
   }
   function kepala() {
     $('tajuk').textContent = set.tajuk; $('tajuk').dir = arah(set.tajuk);
-    for (const s of SISI) $('nama-' + s).textContent = T[s].nama || (s === 'kiri' ? 'BANIN' : 'BANAT');
+    for (const s of SISI) $('nama-' + s).textContent = T[s].nama || (T[s].jantina === 'lelaki' ? 'BANIN' : 'BANAT');
     $('masa').textContent = jam(set.masa);
   }
   const jam = b => (b = Math.ceil(b), String(b / 60 | 0).padStart(2, '0') + ':' + String(b % 60).padStart(2, '0'));

@@ -27,6 +27,7 @@ Dalam repository: **Settings > Pages > Deploy from a branch**, pilih **main** da
 - Log masuk ke panel guru dan tukar kata laluan pada tab **Kata laluan**.
 - Topik baharu: panel guru > **Soalan** > **+ Tambah topik**. Topik lama kekal tersimpan dan boleh dipilih semula di skrin permainan.
 - Tukar bahasa paparan (Melayu, Arab, Inggeris): menu bahasa di skrin mula atau di atas panel guru. Soalan kekal dalam bahasa asal ia ditulis.
+- Watak: tekan **Lelaki** atau **Perempuan** di atas setiap pasukan. Kedua-dua pasukan boleh memilih jenis yang sama; satu pasukan tidak boleh bercampur.
 - Grafik: menu **Grafik** di skrin mula. **Automatik** memilih 3D atau 2D mengikut kemampuan komputer. Jika permainan tersekat-sekat, pilih **3D ringan** atau **2D biasa**.
 - Terlupa kata laluan: jalankan fungsi `resetKataLaluan` dalam Apps Script dan lihat log.
 - Jika `Kode.gs` diubah: **Deploy > Manage deployments > Edit > New version**. URL kekal sama.
