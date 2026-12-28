@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id), SISI = ['kiri', 'kanan'];
   const jantina = { kiri: 'lelaki', kanan: 'perempuan' };
   const asal = () => ({
-    setId: '', kelas: '', malam: false, bunyi: true,
+    setId: '', kelas: '', malam: false, bunyi: true, grafik: 'auto',
     kiri: { nama: 'BANIN', pemain: [['kopiah', 'b_melayu'], ['songkok', 'b_kurta'], ['cap', 'b_sukan']].map(([kepala, baju]) => ({ nama: '', kepala, baju, warna: 'biru' })) },
     kanan: { nama: 'BANAT', pemain: [['bawal', 'g_kurung'], ['sarung', 'g_sukan'], ['khimar', 'g_jubah']].map(([kepala, baju]) => ({ nama: '', kepala, baju, warna: 'maroon' })) }
   });
@@ -177,7 +177,7 @@
   const ganti = v => { if (!G) return; G.jeda = v; $('t-jeda').hidden = !v; if (v) $('b-sambung').focus(); };
   function keMula() { G = null; arena.reset(); $('t-tamat').hidden = $('t-jeda').hidden = true; $('konfeti').replaceChildren(); $('b-jeda').disabled = true; $('t-mula').hidden = false; for (const s of SISI) { $('skor-' + s).textContent = 0; $('soalan-' + s).textContent = $('giliran-' + s).textContent = ''; $('pilihan-' + s).replaceChildren(); } binaMula(); }
   const rupa = () => {
-    document.body.classList.toggle('malam', T.malam); $('b-malam').setAttribute('aria-pressed', String(T.malam));
+    arena.malam(!!T.malam); document.body.classList.toggle('malam', T.malam); $('b-malam').setAttribute('aria-pressed', String(T.malam));
     $('b-bunyi').setAttribute('aria-pressed', String(T.bunyi)); $('i-bunyi').toggleAttribute('hidden', !T.bunyi); $('i-senyap').toggleAttribute('hidden', T.bunyi);
   };
   $('b-mula').onclick = $('b-lagi').onclick = mula; $('b-tukar').onclick = $('b-ulang').onclick = keMula;
@@ -187,7 +187,9 @@
   $('b-penuh').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch(() => {});
   $('f-set').onchange = e => { T.setId = e.target.value; ingat(); isiSet(); };
   addEventListener('keydown', e => { if (e.key === 'Escape' && G?.main) ganti(!G.jeda); });
-  rupa(); keMula();
+  if (!['auto', '3', '1', '2d'].includes(T.grafik)) T.grafik = 'auto';
+  $('f-grafik').value = T.grafik; $('f-grafik').onchange = e => { T.grafik = e.target.value; ingat(); try { localStorage.removeItem('tt-tahap3d'); } catch { /* storan disekat */ } arena.grafik(T.grafik); };
+  rupa(); keMula(); arena.grafik(T.grafik);
 
   if (!TT.sedia) $('nota-mula').textContent = tr('Database belum disambung. Menggunakan 10 soalan asal.');
   else {

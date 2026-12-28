@@ -7,6 +7,7 @@
     'Tarik Tali Ilmu': ['شدّ حبل المعرفة', 'Knowledge Tug of War'], 'Tarik Tali Ilmu: Banin lawan Banat': ['شدّ حبل المعرفة: البنون ضد البنات', 'Knowledge Tug of War: Banin vs Banat'],
     'Panel guru': ['لوحة المعلم', 'Teacher panel'], 'Panel Guru: Tarik Tali Ilmu': ['لوحة المعلم: شدّ حبل المعرفة', 'Teacher Panel: Knowledge Tug of War'],
     'Bahasa': ['اللغة', 'Language'], 'Topik': ['الموضوع', 'Topic'], 'Kelas': ['الصف', 'Class'], 'Contoh: 4 Mutiara': ['مثال: 4 أ', 'Example: 4 Mutiara'],
+    'Grafik': ['الرسوم', 'Graphics'], 'Automatik': ['تلقائي', 'Automatic'], '3D penuh': ['ثلاثي الأبعاد كامل', 'Full 3D'], '3D ringan': ['ثلاثي الأبعاد خفيف', 'Light 3D'], '2D biasa': ['ثنائي الأبعاد', 'Standard 2D'],
     'Mula': ['ابدأ', 'Start'], 'Nama pasukan': ['اسم الفريق', 'Team name'], 'Pemain {n}': ['اللاعب {n}', 'Player {n}'], 'Nama pemain {n}': ['اسم اللاعب {n}', 'Player {n} name'],
     'Jeda': ['إيقاف مؤقت', 'Pause'], 'Bunyi': ['الصوت', 'Sound'], 'Mod malam': ['الوضع الليلي', 'Dark mode'], 'Skrin penuh': ['ملء الشاشة', 'Full screen'], 'Mula semula': ['إعادة البدء', 'Restart'],
     'Kawalan': ['أدوات التحكم', 'Controls'], 'Dua pasukan menarik tali': ['فريقان يشدّان الحبل', 'Two teams pulling a rope'],

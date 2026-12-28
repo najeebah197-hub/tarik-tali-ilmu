@@ -25,7 +25,7 @@
   const TERANG = { b_melayu: .77, b_kurta: .72, b_sukan: .77, g_sukan: .75, g_jubah: .6, g_kurung: .54 };   // kecerahan kain asal
   const gambar = {}, tukar = {};
   const muat = Promise.all([...Object.keys(S.body), ...Object.keys(S.head), ...Object.keys(S.kain).map(n => 'kain_' + n), 'tangan'].map(async n => {
-    const i = new Image(); i.src = `assets/${n}.webp?v=8`; await i.decode(); gambar[n] = i;
+    const i = new Image(); i.src = `assets/${n}.webp?v=9`; await i.decode(); gambar[n] = i;
   }));
 
   function cache(k, bina) {
@@ -128,16 +128,57 @@
   const perlahan = matchMedia('(prefers-reduced-motion: reduce)');
   const licin = t => t * t * (3 - 2 * t), had = (v, a, b) => Math.max(a, Math.min(b, v));
 
+  const baca3 = (k, lain) => { try { return localStorage.getItem(k) ?? lain; } catch { return lain; } }, simpan3 = (k, v) => { try { localStorage.setItem(k, v); } catch { /* storan disekat */ } };
+  /** Benar jika ada kad grafik sebenar; WebGL perisian terlalu perlahan untuk pentas 3D */
+  function kadGrafik() {
+    try {
+      const g = document.createElement('canvas').getContext('webgl2'); if (!g) return false;
+      const x = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext();
+      return !/swiftshader|llvmpipe|softpipe|basic render|software/i.test(n);
+    } catch { return false; }
+  }
+
   class Arena {
     constructor(canvas) {
       this.c = canvas; this.x = canvas.getContext('2d'); this.pasukan = { kiri: [], kanan: [] };
       this.reset(); this.lama = performance.now();
       new ResizeObserver(() => this.saiz()).observe(canvas); this.saiz();
-      const gelung = t => { const dt = Math.min(.05, (t - this.lama) / 1000); this.lama = t; if (this.siap) this.lukis(t / 1000, dt); requestAnimationFrame(gelung); };
+      const gelung = t => { const ms = t - this.lama, dt = Math.min(.05, ms / 1000); this.lama = t; if (this.siap) { this.ukur(ms); this.lukis(t / 1000, dt); } requestAnimationFrame(gelung); };
       muat.then(() => { this.siap = true; });
       requestAnimationFrame(gelung);
     }
-    saiz() { const d = Math.min(2, devicePixelRatio || 1); this.c.width = this.c.clientWidth * d; this.c.height = this.c.clientHeight * d; }
+    saiz() {
+      const d = Math.min(2, devicePixelRatio || 1), W = this.c.clientWidth, H = this.c.clientHeight; this.c.width = W * d; this.c.height = H * d;
+      if (!this.p3 || !W || !H) return;
+      const s = Math.min(W / LEBAR, H / TINGGI), k = this.k2, p = this.p3.piksel(devicePixelRatio || 1);
+      k.width = Math.round(W * p); k.height = Math.round(H * p); this.p3.saiz(W, H, devicePixelRatio || 1, [-W / 2 / s / 100, (LANTAI - TINGGI) / 100, W / 2 / s / 100, (LANTAI - TINGGI + H / s) / 100]);
+    }
+    /** Pilihan grafik: 'auto', '3' (3D penuh), '1' (3D ringan) atau '2d'. Kembali ke 2D jika peranti tidak mampu. */
+    async grafik(pilih) {
+      const giliran = this.giliran3 = (this.giliran3 || 0) + 1, auto = pilih === 'auto'; let tahap = +pilih || 0;
+      if (auto) { tahap = kadGrafik() ? had(+baca3('tt-tahap3d', matchMedia('(pointer:coarse)').matches ? 2 : 3), 0, 3) : 0; }
+      this.auto = auto; this.sampel = [];
+      if (!tahap) return this.tutup3();
+      try {
+        if (!this.asal3) {
+          const k = document.createElement('canvas'); k.id = 'pentas'; k.setAttribute('aria-hidden', 'true'); this.c.before(k); this.k2 = document.createElement('canvas');
+          this.asal3 = import('./pentas3d.js?v=9').then(m => m.buat(k, tahap, () => { this.asal3 = null; k.remove(); this.tutup3(); })).catch(e => { this.asal3 = null; k.remove(); throw e; });
+        }
+        const p = await this.asal3; if (giliran !== this.giliran3) return;
+        if (p.tahap !== tahap) p.setTahap(tahap); p.suasana(!!this.gelap); this.p3 = p; this.c.parentNode.classList.add('tiga-d'); this.saiz();
+      } catch (e) { console.warn('Pentas 3D tidak dapat dibuka:', e); this.tutup3(); }
+    }
+    tutup3() { this.p3 = null; this.c.parentNode.classList.remove('tiga-d'); this.saiz(); }
+    malam(v) { if (this.gelap === v) return; this.gelap = v; this.p3?.suasana(v); }
+    /** Mod automatik: turunkan kualiti jika permainan tersekat-sekat */
+    ukur(ms) {
+      if (!this.auto || !this.p3 || document.hidden || ms > 4000) return;
+      const L = this.sampel; L.push(ms);
+      if (L.length >= 12 && L.slice(-8).sort((a, b) => a - b)[4] > 150) { simpan3('tt-tahap3d', 0); return this.tutup3(); }   // terlalu perlahan: terus ke 2D
+      if (L.length < 70) return;
+      const tengah = L.slice(20).sort((a, b) => a - b)[25], t = this.p3.tahap; this.sampel = [];
+      if (t > 1 ? tengah > 25 : tengah > 45) { simpan3('tt-tahap3d', t - 1); if (t > 1) { this.p3.setTahap(t - 1); this.saiz(); } else this.tutup3(); }
+    }
     set(kiri, kanan) { this.pasukan = { kiri, kanan }; }
     reset() { this.pos = this.laju = this.sasar = 0; this.mod = 'sedia'; this.tarik = null; this.debu = []; this.reben = 0; this.rebenLaju = 0; this.menang = null; }
     mula() { this.mod = 'main'; }
@@ -149,7 +190,7 @@
     tamat(sisi) { this.menang = sisi; this.akhir = 0; this.mod = 'tamat'; }
 
     lukis(t, dt) {
-      const x = this.x, W = this.c.width, H = this.c.height, tenang = perlahan.matches;
+      let x = this.x; const W = this.c.width, H = this.c.height, tenang = perlahan.matches;
       if (!W || !H) return;
       // Spring: laju di awal, berhenti lembut
       this.laju += ((this.sasar - this.pos) * 38 - this.laju * 9) * dt; this.pos += this.laju * dt;
@@ -157,17 +198,19 @@
       if (this.tarik) { this.tarik.t += dt; if (this.tarik.t > 1.15) this.tarik = null; }
       if (this.mod === 'tamat') this.akhir += dt;
 
-      x.imageSmoothingQuality = 'high'; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H);
-      const s = Math.min(W / LEBAR, H / TINGGI);
-      x.setTransform(s, 0, 0, s, W / 2, H - TINGGI * s);
-      this.garisan(x);
+      const s = Math.min(W / LEBAR, H / TINGGI), p3 = this.p3, sedia = (y, w, h) => { const k = Math.min(w / LEBAR, h / TINGGI); y.imageSmoothingQuality = 'high'; y.setTransform(1, 0, 0, 1, 0, 0); y.clearRect(0, 0, w, h); y.setTransform(k, 0, 0, k, w / 2, h - TINGGI * k); };
+      sedia(x, W, H);
+      const atas = x; if (p3) { x = this.k2.getContext('2d'); sedia(x, this.k2.width, this.k2.height); } else this.garisan(x);
       const sudah = this.mod === 'tamat' && this.akhir > .35, senarai = [];
       for (const sisi of ['kiri', 'kanan']) this.pasukan[sisi].forEach((p, i) => senarai.push(this.gerak(t, dt, sisi, p, i, tenang)));
       const jalur = this.laluan(t, senarai, sudah, tenang);
       this.tali(x, t, jalur, sudah, tenang);
       senarai.sort((a, b) => b.i - a.i);
       for (const w of senarai) this.watak(x, w, sudah ? null : jalur);
-      this.asap(x, dt);
+      if (p3) {
+        x = atas; const n = senarai.length ? this.pos / GARIS : 0;
+        p3.lukis(t, dt, this.k2, { kaki: senarai.map(w => [w.px / 100, w.lompat / 100]), pandang: tenang ? 0 : n * .9 + Math.sin(t * .17) * .35, angkat: tenang ? 0 : this.mod === 'tamat' ? .25 : 0 });
+      } else this.asap(x, dt);
       for (const { sisi, p, i } of senarai) this.nama(x, sisi, p, i);
     }
     letak(sisi, i) { return (sisi === 'kiri' ? -1 : 1) * (190 + i * 162) + this.pos; }
@@ -287,7 +330,7 @@
       const { p, px, arah } = w, bentuk = () => {
         x.translate(px + w.geserX, LANTAI - w.lompat); x.scale(arah, 1); x.transform(1, 0, w.condong, 1, 0, 0); x.scale(1 + (1 - w.regang) * .5, w.regang);
       };
-      x.fillStyle = 'rgba(20,30,20,.2)'; x.beginPath(); x.ellipse(px, LANTAI + 1, 92 - w.lompat * .5, 11 - w.lompat * .06, 0, 0, 7); x.fill();
+      if (!this.p3) { x.fillStyle = 'rgba(20,30,20,.2)'; x.beginPath(); x.ellipse(px, LANTAI + 1, 92 - w.lompat * .5, 11 - w.lompat * .06, 0, 0, 7); x.fill(); }
       x.save(); bentuk(); lukis(x, p, w.pose, w.muka, w.kepala); x.restore();
       if (!w.tangan) return;
       if (jalur) {                                       // tali di hadapan badan, antara dua genggaman
@@ -303,7 +346,7 @@
       x.fillStyle = sisi === 'kiri' ? '#2b4c7e' : '#9e3b3b'; x.beginPath(); x.roundRect(px - w / 2, LANTAI + 8, w, 28, 8); x.fill();
       x.fillStyle = '#fff'; x.fillText(n, px, LANTAI + 23);
     }
-    tiup(px, arah) { if (perlahan.matches) return; for (let i = 0; i < 5; i++) this.debu.push({ x: px, y: LANTAI - 4, vx: arah * (30 + Math.random() * 90), vy: -20 - Math.random() * 50, h: 1, r: 5 + Math.random() * 9 }); }
+    tiup(px, arah) { if (perlahan.matches) return; if (this.p3) return this.p3.tiup(px / 100, arah); for (let i = 0; i < 5; i++) this.debu.push({ x: px, y: LANTAI - 4, vx: arah * (30 + Math.random() * 90), vy: -20 - Math.random() * 50, h: 1, r: 5 + Math.random() * 9 }); }
     asap(x, dt) {
       this.debu = this.debu.filter(d => (d.h -= dt * 1.7) > 0);
       for (const d of this.debu) { d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= .95; x.fillStyle = `rgba(214,196,160,${d.h * .7})`; x.beginPath(); x.arc(d.x, d.y, d.r * (1.8 - d.h), 0, 7); x.fill(); }
